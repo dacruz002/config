@@ -1,0 +1,48 @@
+# /etc/systemd/system/gunicorn.service
+#
+# Runs your Django app via Gunicorn as a persistent background
+# service -- same pattern as piper-tts.service. Nginx (separate
+# config below) sits in front of this and handles HTTPS.
+#
+# --- ONE-TIME SETUP ---
+#
+# 1. From your project root (where manage.py lives), install
+#    gunicorn into your existing venv:
+#      /opt/ai_assistant/venv/bin/pip install gunicorn
+#
+# 2. Create a dedicated system user:
+#      sudo adduser --system --group --no-create-home django
+#      sudo chown -R django:django /opt/ai_assistant
+#
+# 3. Copy this file into place, then:
+#      sudo systemctl daemon-reload
+#      sudo systemctl enable --now gunicorn
+#      sudo systemctl status gunicorn
+#      sudo journalctl -u gunicorn -f   (to view logs)
+
+[Unit]
+Description=Gunicorn daemon for Django AI Assistant
+After=network.target
+
+[Service]
+Type=simple
+User=django
+Group=django
+
+# Project root -- where manage.py actually lives. "config" here
+# refers only to the settings PACKAGE inside this folder
+# (config/settings.py, config/wsgi.py), not a separate directory
+# manage.py sits inside.
+WorkingDirectory=/opt/ai_assistant
+Environment="PATH=/opt/ai_assistant/venv/bin"
+Environment="HOME=/opt/ai_assistant"
+ExecStart=/opt/ai_assistant/venv/bin/gunicorn \
+    --workers 3 \
+    --bind unix:/opt/ai_assistant/gunicorn.sock \
+    config.wsgi:application
+
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,71 @@
+# /etc/systemd/system/piper-tts.service
+#
+# Runs Piper's built-in HTTP server as a persistent background
+# service. systemd starts this automatically on boot and restarts
+# it automatically if it ever crashes -- no manual intervention
+# required after initial setup.
+#
+# --- ONE-TIME SETUP (run these once on the VPS) ---
+#
+# 1. Create a dedicated, unprivileged system user for this service:
+#      sudo adduser --system --group --no-create-home piper
+#
+# 2. Create the app directory and a Python virtual environment:
+#      sudo mkdir -p /opt/piper
+#      sudo python3 -m venv /opt/piper/venv
+#      sudo /opt/piper/venv/bin/pip install "piper-tts[http]"
+#
+# 3. Download the voice models used by the three counsellor
+#    personas (see assistant/personas.py). Piper caches each
+#    additional voice the first time it's requested, so one
+#    running server can serve all three -- no need for
+#    separate processes per voice:
+#      sudo mkdir -p /opt/piper/voices
+#      sudo /opt/piper/venv/bin/python -m piper.download_voices \
+#          en_US-amy-medium en_US-ryan-medium en_US-kristin-medium \
+#          --data-dir /opt/piper/voices
+#
+# 4. Set ownership so the piper user can read everything:
+#      sudo chown -R piper:piper /opt/piper
+#
+# 5. Copy this file into place, then:
+#      sudo systemctl daemon-reload
+#      sudo systemctl enable --now piper-tts
+#      sudo systemctl status piper-tts
+#
+#    To view logs at any time:
+#      sudo journalctl -u piper-tts -f
+#
+# NOTE: --host 127.0.0.1 below means this server is ONLY reachable
+# from the VPS itself (i.e. from your Django app running on the
+# same machine). It is deliberately NOT exposed to the public
+# internet -- there's no reason for it to be, and it avoids adding
+# an unauthenticated public endpoint to your server.
+
+[Unit]
+Description=Piper TTS HTTP Server
+After=network.target
+
+[Service]
+Type=simple
+User=piper
+Group=piper
+WorkingDirectory=/opt/piper
+
+ExecStart=/opt/piper/venv/bin/python -m piper.http_server \
+    -m en_US-amy-medium \
+    --data-dir /opt/piper/voices \
+    --host 127.0.0.1 \
+    --port 5000
+
+Restart=always
+RestartSec=3
+
+# Basic hardening -- the service can't write outside its own
+# working directory or escalate privileges.
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/piper
+
+[Install]
+WantedBy=multi-user.target

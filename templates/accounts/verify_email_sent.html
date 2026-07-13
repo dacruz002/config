@@ -1,0 +1,27 @@
+{% extends "accounts/auth_base.html" %}
+
+{% block title %}Verify Your Email{% endblock %}
+
+{% block auth_content %}
+
+<div class="text-center">
+
+    <div class="mb-6 text-5xl">📧</div>
+
+    <h2 class="mb-2 text-3xl font-bold">Verify your email</h2>
+
+    <p class="mb-8 text-zinc-400">
+        We've sent a verification link to your email address.
+        Click it to activate your account and meet your counsellor.
+    </p>
+
+    <a
+        href="{% url 'resend_verification' %}"
+        class="text-sm text-blue-400 hover:text-blue-300"
+    >
+        Didn't get it? Resend the link
+    </a>
+
+</div>
+
+{% endblock %}

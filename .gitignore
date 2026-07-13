@@ -1,0 +1,61 @@
+# ============================
+# Python / Django
+# ============================
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+
+# Virtual environment (any common naming)
+venv/
+env/
+Env/
+.venv/
+
+# Django
+db.sqlite3
+db.sqlite3-journal
+/staticfiles/
+/media/
+
+# Environment variables -- NEVER commit secrets
+.env
+.env.*
+!.env.example
+
+# ============================
+# Piper TTS voice models
+# ============================
+# Large binaries -- don't belong in git. Re-downloaded via the
+# documented commands in deploy/piper-tts.service instead:
+#   python -m piper.download_voices en_US-amy-medium en_US-ryan-medium en_US-kristin-medium
+models/piper/*.onnx
+models/piper/*.onnx.json
+models/piper/espeak-ng-data/
+models/piper/*.exe
+models/piper/*.dll
+models/piper/test.wav
+models/piper/manual_test.wav
+model/
+
+# Generated audio files (ephemeral, per-conversation)
+media/audio/*.wav
+
+# ============================
+# Node / Tailwind
+# ============================
+node_modules/
+
+# ============================
+# Editor / OS
+# ============================
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# ============================
+# Logs
+# ============================
+*.log

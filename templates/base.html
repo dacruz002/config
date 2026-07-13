@@ -1,0 +1,101 @@
+{% load static %}
+
+<!DOCTYPE html>
+<html>
+<head>
+
+    <meta charset="UTF-8">
+
+    <title>
+        {% block title %}
+        AI Assistant
+        {% endblock %}
+    </title>
+
+    <link
+        rel="stylesheet"
+        href="{% static 'css/output.css' %}"
+    >
+
+    <link
+        rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/github-markdown-css/5.8.1/github-markdown-dark.min.css"
+    />
+
+    <style>
+
+    .markdown-body {
+
+        background: transparent !important;
+        color: inherit !important;
+        font-size: 15px !important;
+    }
+
+
+    .markdown-body pre {
+
+        border-radius: 12px;
+        padding: 16px;
+        overflow-x: auto;
+    }
+
+
+    .markdown-body table {
+
+        width: 100%;
+        border-collapse: collapse;
+    }
+
+
+    .markdown-body th,
+    .markdown-body td {
+
+        border: 1px solid #444;
+        padding: 8px;
+    }
+
+    </style>
+
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.6/dist/purify.min.js"></script>
+
+</head>
+
+<body class="min-h-screen bg-zinc-950 text-zinc-100">
+
+    <!-- Global Django Messages -->
+    {% if messages %}
+
+    <div class="fixed top-6 right-6 z-[9999] space-y-3">
+
+        {% for message in messages %}
+
+        <div
+            class="
+                rounded-2xl
+                border
+                border-green-700
+                bg-green-900/90
+                px-5
+                py-4
+                text-green-300
+                shadow-xl
+                backdrop-blur-sm
+            "
+        >
+            ✅ {{ message }}
+        </div>
+
+        {% endfor %}
+
+    </div>
+
+    {% endif %}
+
+
+    {% block content %}
+
+    {% endblock %}
+
+</body>
+</html>

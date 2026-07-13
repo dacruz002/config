@@ -1,0 +1,334 @@
+{% load static %}
+
+<!DOCTYPE html>
+
+<html lang="en">
+
+<head>
+
+
+<meta charset="UTF-8">
+
+<meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0"
+>
+
+<title>
+    Conversations
+</title>
+
+<script src="https://cdn.tailwindcss.com"></script>
+
+
+</head>
+
+<body class="bg-zinc-950 text-white min-h-screen">
+
+
+<div class="max-w-6xl mx-auto px-6 py-10">
+
+    <!-- HEADER -->
+    <div
+        class="
+            flex
+            flex-col
+            md:flex-row
+            md:items-center
+            md:justify-between
+            gap-4
+            mb-10
+        "
+    >
+
+        <div>
+
+            <h1
+                class="
+                    text-4xl
+                    font-bold
+                "
+            >
+                💬 Conversations
+            </h1>
+
+            <p class="text-zinc-400 mt-2">
+                Continue, organize and manage
+                your chats.
+            </p>
+
+        </div>
+
+
+        <div class="flex gap-3">
+
+            <a
+                href="/dashboard/"
+                class="
+                    rounded-2xl
+                    bg-zinc-800
+                    px-5
+                    py-3
+                    hover:bg-zinc-700
+                    transition
+                "
+            >
+                🏠 Dashboard
+            </a>
+
+
+            <a
+                href="/assistant/new/"
+                class="
+                    rounded-2xl
+                    bg-blue-600
+                    px-5
+                    py-3
+                    hover:bg-blue-500
+                    transition
+                "
+            >
+                ➕ New Conversation
+            </a>
+
+        </div>
+
+    </div>
+
+
+    <!-- SEARCH (F2.1) -->
+    <div class="mb-8">
+
+        <input
+            id="conversation-search"
+            type="text"
+            placeholder="Search conversations..."
+            class="
+                w-full
+                rounded-2xl
+                border
+                border-zinc-700
+                bg-zinc-900
+                px-5
+                py-4
+                outline-none
+                focus:border-blue-500
+            "
+        >
+
+    </div>
+
+
+    <!-- CONVERSATIONS -->
+    <div
+        id="conversation-list"
+        class="space-y-4"
+    >
+
+        {% for session in sessions %}
+
+            <div
+                class="
+                    conversation-card
+                    rounded-3xl
+                    border
+                    border-zinc-800
+                    bg-zinc-900/60
+                    p-6
+                    hover:border-blue-500
+                    transition
+                "
+                data-title="{{ session.title|default:'Untitled Conversation'|lower }}"
+            >
+
+                <div
+                    class="
+                        flex
+                        flex-col
+                        md:flex-row
+                        md:items-center
+                        md:justify-between
+                        gap-4
+                    "
+                >
+
+                    <div>
+
+                        <a
+                            href="/assistant/chat/{{ session.id }}/"
+                            class="
+                                text-xl
+                                font-semibold
+                                hover:text-blue-400
+                                transition
+                            "
+                        >
+
+                            {% if session.title %}
+                                {{ session.title }}
+                            {% else %}
+                                Untitled Conversation
+                            {% endif %}
+
+                        </a>
+
+
+                        <div
+                            class="
+                                mt-2
+                                text-sm
+                                text-zinc-400
+                            "
+                        >
+
+                            {{ session.started_at }}
+
+                        </div>
+
+
+                        {% if session.active %}
+
+                            <div
+                                class="
+                                    mt-3
+                                    inline-flex
+                                    items-center
+                                    gap-2
+                                    rounded-full
+                                    bg-green-600/20
+                                    px-3
+                                    py-1
+                                    text-sm
+                                    text-green-400
+                                "
+                            >
+
+                                <span
+                                    class="
+                                        h-2
+                                        w-2
+                                        rounded-full
+                                        bg-green-400
+                                    "
+                                ></span>
+
+                                Active
+
+                            </div>
+
+                        {% endif %}
+
+                    </div>
+
+
+                    <div class="flex gap-3">
+
+                        <a
+                            href="/assistant/chat/{{ session.id }}/"
+                            class="
+                                rounded-2xl
+                                bg-blue-600
+                                px-5
+                                py-3
+                                hover:bg-blue-500
+                                transition
+                            "
+                        >
+                            ▶ Continue
+                        </a>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        {% empty %}
+
+            <div
+                class="
+                    rounded-3xl
+                    border
+                    border-zinc-800
+                    bg-zinc-900
+                    py-20
+                    text-center
+                "
+            >
+
+                <h2 class="text-2xl mb-4">
+                    No conversations yet
+                </h2>
+
+                <p class="text-zinc-500 mb-8">
+                    Start your first AI conversation.
+                </p>
+
+                <a
+                    href="/assistant/new/"
+                    class="
+                        inline-block
+                        rounded-2xl
+                        bg-blue-600
+                        px-6
+                        py-4
+                        hover:bg-blue-500
+                        transition
+                    "
+                >
+                    ➕ New Conversation
+                </a>
+
+            </div>
+
+        {% endfor %}
+
+    </div>
+
+</div>
+
+
+<!-- F2.1 SEARCH -->
+<script>
+
+    const searchInput =
+        document.getElementById(
+            "conversation-search"
+        );
+
+    const cards =
+        document.querySelectorAll(
+            ".conversation-card"
+        );
+
+
+    searchInput.addEventListener(
+        "input",
+        function () {
+
+            const term =
+                this.value.toLowerCase();
+
+
+            cards.forEach(card => {
+
+                const title =
+                    card.dataset.title;
+
+
+                card.style.display =
+                    title.includes(term)
+                    ? ""
+                    : "none";
+
+            });
+
+        }
+    );
+
+</script>
+
+
+</body>
+
+</html>

@@ -1,0 +1,831 @@
+{% load static %}
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js MUST load before any chart initialization -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body class="bg-zinc-950 text-zinc-100 min-h-screen">
+
+<!-- Hamburger toggle (mobile only) -->
+<button
+  id="sidebarToggle"
+  class="fixed top-4 left-4 z-[60] rounded-xl bg-zinc-800 p-3 text-xl lg:hidden"
+>
+  ☰
+</button>
+
+<!-- Mobile overlay -->
+<div id="sidebarOverlay" class="fixed inset-0 z-40 bg-black/60 hidden lg:hidden"></div>
+
+<div class="flex min-h-screen">
+
+  <!-- SIDEBAR -->
+  <aside
+    id="sidebar"
+    class="
+      fixed inset-y-0 left-0 z-50
+      w-[275px]
+      border-r
+        border-zinc-800
+        bg-zinc-900
+        p-6
+        flex
+        flex-col
+        gap-8
+        overflow-y-auto
+
+        transform
+        -translate-x-full
+        transition-transform
+        duration-300
+
+        lg:sticky
+        lg:top-0
+        lg:h-screen
+        lg:translate-x-0
+    "
+  >
+
+    <!-- User Profile -->
+<div class="flex items-center gap-4">
+
+    {% if request.user.profile.photo %}
+        <img
+            src="{{ request.user.profile.photo.url }}"
+            alt="{{ request.user.username }}"
+            class="h-14 w-14 rounded-2xl object-cover border border-zinc-700"
+        >
+    {% else %}
+        <div
+            class="
+                flex
+                h-14
+                w-14
+                items-center
+                justify-center
+                rounded-2xl
+                bg-blue-600
+                text-xl
+                font-bold
+            "
+        >
+            {{ request.user.username|slice:":1"|upper }}
+        </div>
+     {% endif %}
+
+    <div>
+
+        <div class="text-lg font-bold">
+            {% if request.user.profile.display_name %}
+                {{ request.user.profile.display_name }}
+            {% else %}
+                {{ request.user.username }}
+            {% endif %}
+        </div>
+
+        <div class="text-sm text-zinc-400">
+            {{ request.user.email }}
+        </div>
+
+    </div>
+
+</div>
+
+    <!-- Counsellor availability -->
+    <div
+        class="
+            flex
+            items-center
+            gap-2
+
+            rounded-2xl
+            border
+            border-zinc-800
+            bg-zinc-950
+
+            px-4
+            py-2.5
+
+            text-sm
+            text-zinc-300
+        "
+    >
+
+        <span
+            class="
+                h-2
+                w-2
+                shrink-0
+                rounded-full
+                bg-green-400
+            "
+        ></span>
+
+        🧑‍⚕️ Counsellor {{ persona.name }} is Online
+
+    </div>
+
+    <!-- Navigation -->
+    <nav id="sidebarNav" class="space-y-3">
+
+      <a href="/assistant/new/" class="block rounded-2xl bg-blue-600 px-4 py-2.5 text-center font-medium hover:bg-blue-500 transition">
+        ➕ New Conversation
+      </a>
+
+      {% if active_session %}
+      <a href="/assistant/chat/{{ active_session.id }}/" class="block rounded-2xl bg-green-600 px-5 py-4 text-center font-medium hover:bg-green-500 transition">
+        ▶ Return To Chat
+      </a>
+      {% endif %}
+
+      <!-- Wallet top-up -->
+      <div class="rounded-3xl border border-zinc-800 bg-zinc-950 p-4">
+        <h3 class="mb-3 text-base font-semibold">💳 Top Up Wallet</h3>
+        <form action="/wallet/create-order/" method="POST" class="space-y-3">
+          {% csrf_token %}
+          <input
+            type="number"
+            name="amount"
+            min="1"
+            step="1"
+            required
+            placeholder="Amount (£)"
+            class="w-full rounded-2xl border border-zinc-700 bg-zinc-900 px-4 py-2.5 outline-none transition focus:border-blue-500"
+          >
+          <button type="submit" class="w-full rounded-2xl bg-blue-600 py-2.5 font-medium hover:bg-blue-500 transition">
+            Top Up
+          </button>
+        </form>
+      </div>
+
+      <a
+    href="/profile/"
+    class="
+        block
+        rounded-2xl
+        px-5
+        py-3
+        transition
+
+        {% if current_path == '/profile/' %}
+            bg-blue-600
+        {% else %}
+            bg-zinc-800 hover:bg-zinc-700
+        {% endif %}
+    "
+>
+    👤 Profile Settings
+</a>
+
+      <form method="post" action="{% url 'logout' %}">
+        {% csrf_token %}
+        <button
+            type="submit"
+            class="block w-full rounded-2xl bg-red-600/20 px-5 py-3 text-left text-red-300 hover:bg-red-600/30 transition"
+        >
+          🚪 Logout
+        </button>
+      </form>
+
+    </nav>
+
+  </aside>
+
+  <!-- MAIN — lg:pl-0 because sidebar is relative on desktop; pt-16 clears the mobile toggle button -->
+  <main class="flex-1 min-w-0 px-6 py-8 pt-16 lg:pt-8 space-y-8">
+
+    <!-- TOP CARDS -->
+    <div class="grid gap-4 md:grid-cols-3">
+
+      <!-- Wallet Balance -->
+      <div class="rounded-3xl border border-zinc-800 bg-zinc-900 p-5">
+        <div class="text-xs uppercase tracking-wide text-zinc-400">Wallet Balance</div>
+        <div class="mt-2 text-2xl font-bold">£{{ wallet.balance }}</div>
+      </div>
+
+      <!-- Total Spent -->
+      <div class="rounded-3xl border border-zinc-800 bg-zinc-900 p-5">
+        <div class="text-xs uppercase tracking-wide text-zinc-400">Total Spent</div>
+        <div class="mt-2 text-2xl font-bold">£{{ total_spent }}</div>
+      </div>
+
+      <!-- Session Status -->
+      <div class="rounded-3xl border border-zinc-800 bg-zinc-900 p-5">
+        <div class="text-xs uppercase tracking-wide text-zinc-400">Session Status</div>
+        {% if active_session %}
+        <div class="mt-2 text-xl font-semibold text-green-400">🟢 Active</div>
+        <div class="mt-2 text-zinc-400">{{ active_session.duration_display }} available</div>
+        {% else %}
+        <div class="mt-2 text-lg font-semibold text-zinc-500">⚫ No Active Session</div>
+        <div class="mt-1 text-sm text-zinc-600">Start a conversation to begin billing.</div>
+        {% endif %}
+      </div>
+
+    </div>
+
+
+    <!-- ANALYTICS SECTION -->
+    <section class="rounded-3xl border border-zinc-800 bg-zinc-900 p-5">
+
+      <!-- Analytics -->
+      <div>
+        <h2 class="mb-5 text-lg font-bold">📊 Analytics</h2>
+
+        <div class="grid gap-3 grid-cols-2 lg:grid-cols-4">
+
+          <div class="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-3">
+            <div class="text-xs uppercase tracking-wide text-zinc-400">Total Conversations</div>
+            <div class="mt-2 text-2xl font-bold">{{ total_conversations }}</div>
+          </div>
+
+          <div class="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-3">
+            <div class="text-xs uppercase tracking-wide text-zinc-400">Pinned Conversations</div>
+            <div class="mt-2 text-2xl font-bold">{{ pinned_conversations }}</div>
+          </div>
+
+          <div class="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-3">
+            <div class="text-xs uppercase tracking-wide text-zinc-400">Total Hours Used</div>
+            <div class="mt-2 text-2xl font-bold">{{ total_hours_used }}</div>
+          </div>
+
+          <div class="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-3">
+            <div class="text-xs uppercase tracking-wide text-zinc-400">Avg Session (mins)</div>
+            <div class="mt-2 text-2xl font-bold">{{ avg_duration_minutes }}</div>
+          </div>
+
+        </div>
+
+        {% if total_conversations > 0 %}
+        <div class="mt-6 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4">
+          <div class="text-base uppercase tracking-wide text-zinc-400">🏆 Most Active Conversation</div>
+          <div class="mt-2 text-lg font-bold">{{ most_active_conversation.title }}</div>
+          <div class="mt-2 text-sm text-zinc-400">Duration: {{ most_active_conversation.duration_display }}</div>
+        </div>
+        {% else %}
+        <div class="mt-6 rounded-3xl border border-dashed border-zinc-700 p-8 text-center">
+          <div class="mb-4 text-4xl">📈</div>
+          <h3 class="mb-2 text-lg font-bold">Analytics will appear here</h3>
+          <p class="text-zinc-500">Start chatting to unlock usage statistics and activity insights.</p>
+        </div>
+        {% endif %}
+
+      </div>
+
+      <!-- This Month -->
+      <div class="mt-4">
+        <h2 class="mb-5 text-lg font-bold">📈 This Month</h2>
+
+        <div class="grid gap-4 md:grid-cols-3">
+
+          <div class="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-3">
+            <div class="text-xs uppercase tracking-wide text-zinc-400">Sessions</div>
+            <div class="mt-2 text-2xl font-bold">{{ sessions_this_month }}</div>
+          </div>
+
+          <div class="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-3">
+            <div class="text-xs uppercase tracking-wide text-zinc-400">Amount Spent</div>
+            <div class="mt-2 text-2xl font-bold">£{{ spent_this_month }}</div>
+          </div>
+
+          <div class="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-3">
+            <div class="text-xs uppercase tracking-wide text-zinc-400">Avg Spend / Session</div>
+            <div class="mt-2 text-2xl font-bold">£{{ avg_spend_per_session }}</div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Activity Chart — was missing from original -->
+      <div class="mt-4">
+        <h2 class="mb-5 text-lg font-bold">📉 Activity</h2>
+        <div class="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4">
+          <h3 class="mb-4 text-base font-semibold">Sessions (Last 7 Days)</h3>
+          <canvas id="sessionsChart" height="100"></canvas>
+        </div>
+      </div>
+
+    </section>
+
+
+    <!-- RECENT CONVERSATIONS -->
+    <section class="w-full rounded-[32px] border border-zinc-800 bg-zinc-900 p-6">
+
+      <!-- Header row -->
+      <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+
+        <h2 class="rounded-lg bg-blue-700 px-4 py-2 text-lg font-bold whitespace-nowrap">
+          💬 Recent Conversations
+        </h2>
+
+        <!-- Controls -->
+        <div class="flex flex-wrap items-center gap-3">
+
+          <select
+            id="sortSelector"
+            onchange="window.location='?sort=' + this.value"
+            class="w-[170px] rounded-2xl border border-zinc-700 bg-black px-3 py-3 outline-none focus:border-blue-500"
+          >
+            <option value="last_active" {% if current_sort == "last_active" %}selected{% endif %}>Last Active</option>
+            <option value="newest"      {% if current_sort == "newest"      %}selected{% endif %}>Newest First</option>
+            <option value="oldest"      {% if current_sort == "oldest"      %}selected{% endif %}>Oldest First</option>
+            <option value="title"       {% if current_sort == "title"       %}selected{% endif %}>Title (A–Z)</option>
+            <option value="duration"    {% if current_sort == "duration"    %}selected{% endif %}>Longest Duration</option>
+            <option value="cost"        {% if current_sort == "cost"        %}selected{% endif %}>Highest Cost</option>
+          </select>
+
+          <input
+            type="text"
+            id="conversationSearch"
+            placeholder="Search conversations..."
+            class="w-[220px] rounded-2xl border border-zinc-700 bg-black px-3 py-3 outline-none focus:border-blue-500"
+          >
+
+          <button id="filterAll"    class="rounded-xl bg-blue-600 px-4 py-3 whitespace-nowrap">All</button>
+          <button id="filterPinned" class="rounded-xl bg-zinc-800 px-4 py-3 whitespace-nowrap">📌 Pinned</button>
+          <button id="filterActive" class="rounded-xl bg-zinc-800 px-4 py-3 whitespace-nowrap">🟢 Active</button>
+
+          <!-- FIX: added onclick handler that was missing -->
+          <button
+            id="bulkDeleteBtn"
+            onclick="bulkDeleteConversations()"
+            class="hidden rounded-xl bg-red-600 px-4 py-3 whitespace-nowrap hover:bg-red-500 transition"
+          >
+            🗑 Delete Selected
+          </button>
+
+        </div>
+
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full">
+
+          <thead>
+            <tr class="border-b border-zinc-800 text-left text-zinc-400">
+              <th class="pb-4 w-10 text-center">
+                <input type="checkbox" id="selectAllConversations" class="h-4 w-4 rounded border-zinc-700 bg-zinc-800">
+              </th>
+              <th class="pb-4 w-[45%]">Conversation</th>
+              <th class="pb-4 w-[15%]">Created</th>
+              <th class="pb-4 w-[15%]">Status</th>
+              <th class="pb-4 w-[25%] text-center">Actions</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {% for session in sessions %}
+            <tr
+              id="conversation-row-{{ session.id }}"
+              class="conversation-row border-b border-zinc-900"
+              data-title="{{ session.title|default:'untitled'|lower }}"
+              data-pinned="{% if session.pinned %}true{% else %}false{% endif %}"
+              data-active="{% if session.active %}true{% else %}false{% endif %}"
+            >
+
+              <td class="py-4 align-top text-center">
+                <input type="checkbox" class="conversation-checkbox h-4 w-4 rounded border-zinc-700 bg-zinc-800" value="{{ session.id }}">
+              </td>
+
+              <td class="py-4">
+                <div class="flex flex-col gap-1">
+                  <div class="font-semibold text-zinc-100">
+                    {% if session.pinned %}📌{% endif %}
+                    {% if session.title %}{{ session.title }}{% else %}Untitled Conversation{% endif %}
+                  </div>
+                  <div class="text-xs text-zinc-400">Last active: {{ session.last_activity_display }}</div>
+                  <div class="text-xs text-zinc-500">Duration: {{ session.duration_display }}</div>
+                  <div class="text-xs text-zinc-500">Cost: {{ session.amount_display }}</div>
+                </div>
+              </td>
+
+              <td class="py-4 text-zinc-400">
+                {{ session.started_at|date:"d M Y" }}<br>
+                <span class="text-zinc-600">{{ session.started_at|date:"H:i" }}</span>
+              </td>
+
+              <td class="py-4">
+                {% if session.active %}
+                <span class="rounded-full bg-green-600/20 px-3 py-1 text-green-400">🟢 Active</span>
+                {% else %}
+                <span class="rounded-full bg-zinc-800 px-3 py-1 text-zinc-400">⚪ Closed</span>
+                {% endif %}
+              </td>
+
+              <td class="py-4">
+                <div class="flex justify-center items-center gap-2 flex-wrap">
+
+                  <button
+                    onclick="togglePinConversation({{ session.id }})"
+                    class="rounded-lg px-3 py-2 transition {% if session.pinned %}bg-yellow-500/20 text-yellow-300{% else %}bg-zinc-800 text-zinc-400{% endif %}"
+                  >
+                    {% if session.pinned %}📌{% else %}📍{% endif %}
+                  </button>
+
+                  <button onclick="renameConversation({{ session.id }}, '{{ session.title|escapejs }}')" class="rounded-lg bg-zinc-800 px-3 py-2 hover:bg-zinc-700">
+                    ✏
+                  </button>
+
+                  <button onclick="deleteConversation({{ session.id }}, '{{ session.title|escapejs }}')" class="rounded-lg bg-red-600/20 px-3 py-2 text-red-300 hover:bg-red-600/30">
+                    🗑
+                  </button>
+
+                  <a href="/assistant/chat/{{ session.id }}/" class="rounded-xl bg-blue-600 px-4 py-2 hover:bg-blue-500 transition">
+                    Continue
+                  </a>
+
+                </div>
+              </td>
+
+            </tr>
+
+            {% empty %}
+            <tr>
+              <!-- FIX: colspan was 4, table now has 5 columns (checkbox + 4) -->
+              <td colspan="5">
+                <div class="flex flex-col items-center justify-center py-16 text-center">
+                  <div class="mb-4 text-6xl">💬</div>
+                  <h3 class="mb-2 text-xl font-bold">No conversations yet</h3>
+                  <p class="mb-6 max-w-md text-zinc-500">Start your first AI session to begin building your workspace history.</p>
+                  <a href="/assistant/new/" class="inline-block rounded-2xl bg-blue-600 px-6 py-3 hover:bg-blue-500 transition">
+                    ➕ Start New Conversation
+                  </a>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+
+        </table>
+
+        <!-- Conversations Pagination -->
+        <div class="mt-8 flex flex-col items-center gap-4 md:flex-row md:justify-between">
+          <div class="text-sm text-zinc-400">
+            Showing {{ sessions.start_index }} – {{ sessions.end_index }} of {{ total_sessions }} conversations
+          </div>
+          <div class="flex items-center gap-4">
+            {% if sessions.has_previous %}
+            <a href="?page={{ sessions.previous_page_number }}&sort={{ current_sort }}" class="rounded-xl bg-zinc-800 px-4 py-2 hover:bg-zinc-700 transition">← Previous</a>
+            {% endif %}
+            <span class="text-zinc-400">Page {{ sessions.number }} of {{ sessions.paginator.num_pages }}</span>
+            {% if sessions.has_next %}
+            <a href="?page={{ sessions.next_page_number }}&sort={{ current_sort }}" class="rounded-xl bg-zinc-800 px-4 py-2 hover:bg-zinc-700 transition">Next →</a>
+            {% endif %}
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+
+    <!-- RECENT BILLING -->
+    <section class="rounded-3xl border border-zinc-800 bg-zinc-900 p-6">
+
+      <div class="mb-6 flex items-center justify-between">
+        <h2 class="text-xl font-bold">💷 Recent Billing</h2>
+      </div>
+
+      <div class="overflow-x-auto rounded-2xl">
+        <table class="w-full">
+
+          <thead>
+            <tr class="border-b border-zinc-800 text-left text-sm uppercase tracking-wide text-zinc-400">
+              <th class="pb-4">Date</th>
+              <th class="pb-4">Amount</th>
+              <th class="pb-4">Minutes</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {% for log in billing_logs %}
+            <tr class="border-b border-zinc-900 transition hover:bg-zinc-800/40">
+              <td class="py-4 text-zinc-300">{{ log.created_at }}</td>
+              <td class="py-4 font-semibold text-green-400">£{{ log.amount|floatformat:2 }}</td>
+              <td class="py-4 text-zinc-400">{{ log.minutes_used|floatformat:2 }}</td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="3">
+                <div class="flex flex-col items-center justify-center py-16 text-center">
+                  <div class="mb-4 text-6xl">💷</div>
+                  <h3 class="mb-2 text-xl font-bold">No billing activity yet</h3>
+                  <p class="max-w-md text-zinc-500">Wallet charges and session spending will appear here once you begin using the assistant.</p>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+
+        </table>
+      </div>
+
+      <!-- Billing Pagination -->
+      {% if billing_logs.paginator.num_pages > 1 %}
+      <div class="mt-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between text-zinc-400">
+        <div>
+          Showing {{ billing_logs.start_index }} – {{ billing_logs.end_index }} of {{ billing_logs.paginator.count }} records
+        </div>
+        <div class="flex items-center gap-6">
+          {% if billing_logs.has_previous %}
+          <a href="?billing_page={{ billing_logs.previous_page_number }}" class="hover:text-white transition">← Previous</a>
+          {% endif %}
+          <span>Page {{ billing_logs.number }} of {{ billing_logs.paginator.num_pages }}</span>
+          {% if billing_logs.has_next %}
+          <a href="?billing_page={{ billing_logs.next_page_number }}" class="hover:text-white transition">Next →</a>
+          {% endif %}
+        </div>
+      </div>
+      {% endif %}
+
+    </section>
+
+  </main>
+
+</div>
+
+<script>
+
+// =================================
+// CONVERSATION SEARCH
+// =================================
+
+const search = document.getElementById("conversationSearch");
+const rows = document.querySelectorAll(".conversation-row");
+
+if (search) {
+  search.addEventListener("input", function () {
+    const term = this.value.toLowerCase();
+    rows.forEach(row => {
+      row.style.display = row.dataset.title.includes(term) ? "" : "none";
+    });
+  });
+}
+
+
+// =================================
+// RENAME CONVERSATION
+// =================================
+
+async function renameConversation(id, currentTitle) {
+  const newTitle = prompt("Rename conversation:", currentTitle);
+  if (!newTitle || newTitle.trim() === "") return;
+
+  const row = document.getElementById(`conversation-row-${id}`);
+  if (row) { row.style.opacity = "0.6"; row.style.pointerEvents = "none"; }
+
+  try {
+    const response = await fetch(`/assistant/rename/${id}/`, {
+      method: "POST",
+      headers: {
+        "X-CSRFToken": "{{ csrf_token }}",
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      body: "title=" + encodeURIComponent(newTitle)
+    });
+    const data = await response.json();
+    if (data.success) {
+      location.reload();
+    } else {
+      throw new Error(data.error || "Rename failed.");
+    }
+  } catch (error) {
+    alert(error.message);
+    if (row) { row.style.opacity = ""; row.style.pointerEvents = ""; }
+  }
+}
+
+
+// =================================
+// DELETE CONVERSATION
+// =================================
+
+async function deleteConversation(id, title) {
+  const confirmed = confirm(`Delete "${title}"?\n\nThis action cannot be undone.`);
+  if (!confirmed) return;
+
+  const row = document.getElementById(`conversation-row-${id}`);
+  if (row) { row.style.opacity = "0.4"; row.style.pointerEvents = "none"; }
+
+  try {
+    const response = await fetch(`/assistant/delete/${id}/`, {
+      method: "POST",
+      headers: { "X-CSRFToken": "{{ csrf_token }}" }
+    });
+    const data = await response.json();
+    if (data.success) {
+      location.reload();
+    } else {
+      throw new Error(data.error || "Delete failed.");
+    }
+  } catch (error) {
+    alert(error.message);
+    if (row) { row.style.opacity = ""; row.style.pointerEvents = ""; }
+  }
+}
+
+
+// =================================
+// PIN / UNPIN
+// =================================
+
+async function togglePinConversation(id) {
+  const row = document.getElementById(`conversation-row-${id}`);
+  if (row) { row.style.opacity = "0.6"; row.style.pointerEvents = "none"; }
+
+  try {
+    const response = await fetch(`/assistant/toggle-pin/${id}/`, {
+      method: "POST",
+      headers: { "X-CSRFToken": "{{ csrf_token }}" }
+    });
+    const data = await response.json();
+    if (data.success) {
+      location.reload();
+    } else {
+      throw new Error(data.error || "Unable to update pin.");
+    }
+  } catch (error) {
+    alert(error.message);
+    if (row) { row.style.opacity = ""; row.style.pointerEvents = ""; }
+  }
+}
+
+
+// =================================
+// ACTIVITY CHART
+// =================================
+
+const ctx = document.getElementById("sessionsChart");
+if (ctx) {
+  new Chart(ctx, {
+    type: "line",
+    data: {
+      labels: {{ chart_labels|safe }},
+      datasets: [{
+        label: "Sessions",
+        data: {{ chart_values|safe }},
+        borderWidth: 3,
+        tension: 0.35,
+        fill: true
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+    }
+  });
+}
+
+
+// =================================
+// MOBILE SIDEBAR
+// =================================
+
+const sidebar = document.getElementById("sidebar");
+const sidebarToggle = document.getElementById("sidebarToggle");
+const sidebarOverlay = document.getElementById("sidebarOverlay");
+const sidebarNav = document.getElementById("sidebarNav");
+
+if (sidebar && sidebarToggle && sidebarOverlay) {
+  sidebarToggle.addEventListener("click", () => {
+    sidebar.classList.toggle("-translate-x-full");
+    sidebarOverlay.classList.toggle("hidden");
+  });
+
+  sidebarOverlay.addEventListener("click", () => {
+    sidebar.classList.add("-translate-x-full");
+    sidebarOverlay.classList.add("hidden");
+  });
+}
+
+if (sidebarNav) {
+  sidebarNav.querySelectorAll("a").forEach(link => {
+    link.addEventListener("click", () => {
+      if (window.innerWidth < 1024) {
+        sidebar.classList.add("-translate-x-full");
+        sidebarOverlay.classList.add("hidden");
+      }
+    });
+  });
+}
+
+
+// =================================
+// CONVERSATION FILTER BUTTONS
+// =================================
+
+const filterAll    = document.getElementById("filterAll");
+const filterPinned = document.getElementById("filterPinned");
+const filterActive = document.getElementById("filterActive");
+
+function showRows(mode) {
+  rows.forEach(row => {
+    const pinned = row.dataset.pinned === "true";
+    const active = row.dataset.active === "true";
+    let visible = true;
+    if (mode === "pinned") visible = pinned;
+    else if (mode === "active") visible = active;
+    row.style.display = visible ? "" : "none";
+  });
+}
+
+function resetFilterButtons() {
+  [filterAll, filterPinned, filterActive].forEach(btn => {
+    btn.classList.remove("bg-blue-600");
+    btn.classList.add("bg-zinc-800");
+  });
+}
+
+if (filterAll) {
+  filterAll.addEventListener("click", () => {
+    resetFilterButtons();
+    filterAll.classList.remove("bg-zinc-800");
+    filterAll.classList.add("bg-blue-600");
+    showRows("all");
+  });
+}
+
+if (filterPinned) {
+  filterPinned.addEventListener("click", () => {
+    resetFilterButtons();
+    filterPinned.classList.remove("bg-zinc-800");
+    filterPinned.classList.add("bg-blue-600");
+    showRows("pinned");
+  });
+}
+
+if (filterActive) {
+  filterActive.addEventListener("click", () => {
+    resetFilterButtons();
+    filterActive.classList.remove("bg-zinc-800");
+    filterActive.classList.add("bg-blue-600");
+    showRows("active");
+  });
+}
+
+
+// =================================
+// BULK DELETE UI
+// =================================
+
+const selectAllConversations = document.getElementById("selectAllConversations");
+const bulkDeleteBtn = document.getElementById("bulkDeleteBtn");
+const conversationCheckboxes = document.querySelectorAll(".conversation-checkbox");
+
+function updateBulkDeleteButton() {
+  const selected = document.querySelectorAll(".conversation-checkbox:checked");
+  if (selected.length > 0) {
+    bulkDeleteBtn.classList.remove("hidden");
+    bulkDeleteBtn.textContent = `🗑 Delete Selected (${selected.length})`;
+  } else {
+    bulkDeleteBtn.classList.add("hidden");
+  }
+}
+
+if (selectAllConversations) {
+  selectAllConversations.addEventListener("change", function () {
+    conversationCheckboxes.forEach(checkbox => { checkbox.checked = this.checked; });
+    updateBulkDeleteButton();
+  });
+}
+
+conversationCheckboxes.forEach(checkbox => {
+  checkbox.addEventListener("change", updateBulkDeleteButton);
+});
+
+async function bulkDeleteConversations() {
+  const selectedIds = Array.from(document.querySelectorAll(".conversation-checkbox:checked")).map(cb => cb.value);
+  if (selectedIds.length === 0) return;
+
+  const confirmed = confirm(`Delete ${selectedIds.length} conversation(s)?`);
+  if (!confirmed) return;
+
+  const response = await fetch("/assistant/bulk-delete/", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRFToken": "{{ csrf_token }}"
+    },
+    body: JSON.stringify({ ids: selectedIds })
+  });
+
+  const data = await response.json();
+  if (data.success) {
+    location.reload();
+  } else {
+    alert(data.error || "Bulk delete failed.");
+  }
+}
+
+</script>
+
+</body>
+</html>

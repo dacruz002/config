@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+html {
+    font-size: 75%;
+}
+
+@theme {
+    --animate-fade-in: fade-in 0.25s ease-out;
+}
+
+@keyframes fade-in {
+
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+
+}
+
+::-webkit-scrollbar {
+
+    width: 8px;
+
+}
+
+::-webkit-scrollbar-track {
+
+    background: #18181b;
+
+}
+
+::-webkit-scrollbar-thumb {
+
+    background: #3f3f46;
+    border-radius: 999px;
+
+}
+
+::-webkit-scrollbar-thumb:hover {
+
+    background: #52525b;
+
+}

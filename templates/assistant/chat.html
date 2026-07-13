@@ -1,0 +1,2266 @@
+{% extends "base.html" %}
+{% load markdown_extras %}
+
+{% block title %}
+Counsellor {{ persona.name }}
+{% endblock %}
+
+{% block content %}
+
+<div
+     class="
+     flex
+     h-screen
+     bg-zinc-950
+     text-zinc-100
+    "
+>
+
+    <!-- Mobile overlay -->
+    <div
+        id="chatSidebarOverlay"
+        class="fixed inset-0 z-40 bg-black/60 hidden md:hidden"
+    ></div>
+
+    <!-- Sidebar -->
+    <aside
+        id="chatSidebar"
+
+        class="
+            fixed
+            z-50
+
+            -translate-x-full
+            md:translate-x-0
+            md:sticky
+            md:top-0
+            md:h-screen
+
+            flex
+            w-72
+            h-full
+
+            flex-col
+            overflow-y-auto
+
+            border-r
+            border-zinc-800
+            bg-zinc-900
+
+            transition-transform
+            duration-300
+        "
+    >
+
+        <div class="p-6 border-b border-zinc-800">
+
+            <h1 class="text-2xl font-bold">
+                🧑‍⚕️ Counsellor {{ persona.name }}
+            </h1>
+
+            <p class="text-sm text-zinc-400 mt-1">
+                Voice Enabled
+            </p>
+
+        </div>
+
+        <div class="p-4 space-y-3">
+
+            <a
+                href="/assistant/new/"
+                class="
+                    block
+                    rounded-xl
+                    bg-zinc-800
+                    px-4 py-3
+                    hover:bg-zinc-700
+                    transition
+                "
+            >
+                ➕ New Chat
+            </a>
+
+            <a
+                href="/dashboard/"
+                class="
+                    block
+                    rounded-xl
+                    px-4 py-3
+                    hover:bg-zinc-800
+                    transition
+                "
+            >
+                🏠 Dashboard
+            </a>
+
+        </div>
+
+        <div class="mt-auto p-6 border-t border-zinc-800">
+
+            <button
+                type="button"
+                onclick="endSession()"
+                class="
+                    w-full
+                    rounded-xl
+                    bg-red-600
+                    py-3
+                    hover:bg-red-500
+                    transition
+                    hover:scale-105
+                    active:scale-95
+                    transition-transform
+                "
+            >
+                End Session
+            </button>
+
+        </div>
+
+    </aside>
+
+
+    <!-- Main -->
+    <main
+        class="
+            flex
+            flex-1
+            flex-col
+
+            rounded-t-3xl
+
+            bg-zinc-900
+
+            overflow-hidden
+        "
+    >
+
+        <!-- Toggle button for mobile view-->
+        <button
+            id="chatSidebarToggle"
+            class="
+                fixed left-4 top-4 z-40
+                rounded-xl bg-zinc-800 p-3
+                md:hidden
+                hover:bg-zinc-700
+                transition
+            "
+        >
+            <svg
+                xmlns="http://www.w3.org/2000/svg"
+                class="h-6 w-6"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+            >
+                <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M4 6h16M4 12h16M4 18h16"
+                />
+            </svg>
+        </button>
+
+        <!-- Persistent End Session button
+             (mobile only) -- always reachable
+             without opening the sidebar -->
+        <button
+            type="button"
+            onclick="endSession()"
+            class="
+                fixed right-4 top-4 z-40
+                rounded-xl bg-red-600 px-4 py-3
+                text-sm font-medium
+                md:hidden
+                hover:bg-red-500
+                transition
+            "
+        >
+            End Session
+        </button>
+
+        <!-- Header -->
+        <header
+            class="
+                flex
+                items-center
+                justify-between
+                border-b
+                border-zinc-800
+                bg-zinc-950/80
+                px-6
+                pt-20
+                pb-4
+                md:py-4
+                backdrop-blur
+            "
+        >
+            <div
+                class="
+                    inline-flex
+                    items-center
+                    gap-2
+
+                    rounded-full
+                    bg-blue-600/20
+
+                    px-4
+                    py-1
+
+                    text-sm
+                    text-blue-300
+                "
+            >
+                <div
+                    class="
+                        h-2
+                        w-2
+                        rounded-full
+                        bg-green-400
+                    "
+                ></div>
+
+                Online
+            </div>
+
+            <div>
+
+                <h2 class="text-xl font-semibold">
+                    Counsellor {{ persona.name }}
+                </h2>
+
+                {% if active_session %}
+                <p class="text-sm text-amber-400">
+                    Active session recovered
+                </p>
+                {% endif %}
+
+            </div>
+
+            <div
+                class="
+                    flex
+                    items-center
+                    gap-3
+
+                    rounded-xl
+                    bg-zinc-800
+
+                    px-4
+                    py-2
+                "
+            >
+                <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    class="h-5 w-5 text-blue-400"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                >
+                    <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="
+                            M12 8v4l3 3
+                            m6-3
+                            a9 9 0 11-18 0
+                            9 9 0 0118 0z
+                        "
+                    />
+                </svg>
+
+                <span id="timer">
+                    00:00
+                </span>
+            </div>
+
+        </header>
+
+
+        <!-- Messages -->
+        <section
+    id="chat-history"
+    class="
+        flex-1
+        overflow-y-auto
+        px-6
+        py-8
+        space-y-8
+    "
+>
+
+    {% for msg in chat_messages %}
+
+        <div
+            class="
+                flex
+                items-start
+                gap-4
+
+                {% if msg.role == 'user' %}
+                    justify-end
+                {% else %}
+                    justify-start
+                {% endif %}
+            "
+        >
+
+            {% if msg.role != 'user' %}
+
+                <div
+                    class="
+                        flex
+                        h-10
+                        w-10
+                        shrink-0
+                        items-center
+                        justify-center
+                        rounded-2xl
+                        bg-blue-600/20
+                        text-lg
+                    "
+                >
+                    🧑‍⚕️
+                </div>
+
+            {% endif %}
+
+
+            <div
+                class="
+                    max-w-2xl
+                    xl:max-w-3xl
+
+                    rounded-3xl
+                    px-6
+                    py-5
+
+                    shadow-xl
+
+                    transition
+                    duration-300
+
+                    hover:scale-[1.01]
+
+                    {% if msg.role == 'user' %}
+                        bg-blue-600
+                        text-white
+                    {% else %}
+                        border
+                        border-zinc-700
+                        bg-zinc-800
+                        text-zinc-100
+                    {% endif %}
+                "
+            >
+
+                <div
+                    class="
+                        mb-3
+                        text-xs
+                        uppercase
+                        tracking-[0.2em]
+                        opacity-60
+                    "
+                >
+                    {% if msg.role == 'user' %}
+                        You
+                    {% else %}
+                        Counsellor {{ persona.name }}
+                    {% endif %}
+                </div>
+
+
+                <div
+                    class="
+                        markdown-body
+                        leading-8
+                        text-[15px]
+                    "
+                >
+                    {{ msg.message|markdownify }}
+                </div>
+
+            </div>
+
+
+            {% if msg.role == 'user' %}
+
+                <div
+                    class="
+                        flex
+                        h-10
+                        w-10
+                        shrink-0
+                        items-center
+                        justify-center
+                        rounded-2xl
+                        bg-zinc-700
+                        text-lg
+                    "
+                >
+                    👤
+                </div>
+
+            {% endif %}
+
+        </div>
+
+    {% empty %}
+
+        <div
+            class="
+                flex
+                h-full
+                items-center
+                justify-center
+            "
+        >
+
+            <div
+                class="
+                    text-center
+                    text-zinc-500
+                "
+            >
+
+                <div class="mb-6 text-6xl">
+                    🧑‍⚕️
+                </div>
+
+                <h3 class="mb-3 text-2xl">
+                    Start a conversation
+                </h3>
+
+                <p>
+                    Counsellor {{ persona.name }} is ready to listen.
+                </p>
+
+            </div>
+
+        </div>
+
+    {% endfor %}
+
+</section>
+
+
+        <!-- Response Status -->
+        <div
+            id="response"
+            class="
+                px-6
+                py-2
+                text-sm
+                text-zinc-400
+            "
+        ></div>
+
+
+        <!-- Composer -->
+        <footer
+            class="
+                sticky
+                bottom-0
+
+                border-t
+                border-zinc-800
+
+                p-6
+                bg-zinc-950/90
+                backdrop-blur-x1
+            "
+        >
+            <form
+                id="chat-form"
+                onsubmit="event.preventDefault(); streamSend();"
+                class="
+                    mx-auto
+                    flex
+                    flex-col
+                    md:flex-row
+                    md:items-end
+                    max-w-5xl
+                    gap-3
+                "
+            >
+
+
+
+                    <textarea
+                        id="msg"
+                        rows="1"
+                        placeholder="Ask anything..."
+                        class="
+                            flex-1
+                            resize-none
+                            max-h-[200px]
+                            overflow-y-auto
+                            rounded-2xl
+                            border
+                            border-zinc-700
+                            bg-zinc-900
+                            px-5
+                            py-4
+                            outline-none
+                            focus:border-blue-500
+                            focus:ring-2
+                            focus:ring-blue-500
+                            focus:outline-none
+                            transition
+                        "
+                    ></textarea>
+
+                    <button
+                        type="submit"
+                        class="
+                            rounded-2xl
+                            bg-blue-600
+                            px-8
+                            py-4
+                            font-medium
+                            hover:bg-blue-500
+                            transition
+                            hover:scale-105
+                            active:scale-95
+                            transition-transform
+                        "
+                    >
+                        Send
+                    </button>
+
+                    <div class="flex flex-col gap-2">
+
+                        <button
+                            type="button"
+                            onclick="startListening()"
+                            title="Start voice input"
+                            class="
+                                rounded-2xl
+                                bg-zinc-800
+                                px-5
+                                py-4
+                                hover:bg-zinc-700
+                                transition
+                                hover:scale-105
+                                active:scale-95
+                                transition-transform
+                            "
+                        >
+                            🎤
+                        </button>
+
+                        <button
+                            type="button"
+                            onclick="stopSpeaking()"
+                            title="Stop voice playback"
+                            class="
+                                flex
+                                items-center
+                                justify-center
+                                gap-2
+
+                                rounded-2xl
+                                bg-zinc-800
+                                px-4
+                                py-3
+
+                                text-sm
+                                font-medium
+
+                                hover:bg-zinc-700
+                                transition
+                                hover:scale-105
+                                active:scale-95
+                                transition-transform
+                            "
+                        >
+                            <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                class="h-5 w-5"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke="currentColor"
+                            >
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    stroke-width="2"
+                                    d="
+                                        M9 5L5 9H2v6h3l4 4V5z
+                                    "
+                                />
+
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-width="2"
+                                    d="M23 9l-6 6"
+                                />
+
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-width="2"
+                                    d="M17 9l6 6"
+                                />
+                            </svg>
+
+                            <span>
+                                End Voice
+                            </span>
+                        </button>
+
+                    </div>
+
+            </form>
+
+        </footer>
+
+    </main>
+
+</div>
+
+
+
+<script>
+
+    // ==========================
+    // MOBILE SIDEBAR
+    // ==========================
+    const chatSidebar = document.getElementById("chatSidebar");
+    const chatSidebarToggle = document.getElementById("chatSidebarToggle");
+    const chatSidebarOverlay = document.getElementById("chatSidebarOverlay");
+
+    function openChatSidebar() {
+
+        chatSidebar.classList.remove("-translate-x-full");
+        chatSidebar.classList.add("translate-x-0");
+
+        chatSidebarOverlay.classList.remove("hidden");
+    }
+
+    function closeChatSidebar() {
+
+        chatSidebar.classList.add("-translate-x-full");
+        chatSidebar.classList.remove("translate-x-0");
+
+        chatSidebarOverlay.classList.add("hidden");
+    }
+
+    if (chatSidebar && chatSidebarToggle && chatSidebarOverlay) {
+
+        chatSidebarToggle.addEventListener("click", () => {
+
+            if (chatSidebar.classList.contains("-translate-x-full")) {
+                openChatSidebar();
+            } else {
+                closeChatSidebar();
+            }
+
+        });
+
+        chatSidebarOverlay.addEventListener(
+            "click",
+            closeChatSidebar
+        );
+
+        // Close automatically when a nav link
+        // is tapped on mobile
+        chatSidebar.querySelectorAll("a").forEach(link => {
+
+            link.addEventListener("click", () => {
+
+                if (window.innerWidth < 768) {
+                    closeChatSidebar();
+                }
+
+            });
+
+        });
+
+    }
+
+
+    // ==========================
+    // GLOBAL VARIABLES
+    // ==========================
+    let countdown = null;
+    let remainingSeconds = 0;
+    let isListening = false;
+    let recognition = null;
+    let currentAudio = null;
+    let sendingMessage = false;
+
+
+    // ==========================
+    // HTML ESCAPING
+    //
+    // The user's own message gets inserted into the page via
+    // innerHTML for instant display. Without escaping, typing
+    // something like <img src=x onerror=alert(1)> would execute
+    // immediately -- this neutralizes that.
+    // ==========================
+    function escapeHtml(str) {
+
+        return str
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#039;");
+    }
+
+
+    // ==========================
+    // AUTO-GROWING MESSAGE INPUT
+    //
+    // The composer uses a <textarea>
+    // so long messages wrap instead of
+    // scrolling off-screen. It grows to
+    // fit the content (up to a max
+    // height, then scrolls internally),
+    // and resets back to one line once
+    // the message is sent.
+    // ==========================
+    const MSG_INPUT_MAX_HEIGHT = 200;
+
+    function autoResizeMsgInput() {
+
+        const el =
+            document.getElementById("msg");
+
+        if (!el) {
+            return;
+        }
+
+        el.style.height = "auto";
+
+        el.style.height =
+            Math.min(
+                el.scrollHeight,
+                MSG_INPUT_MAX_HEIGHT
+            ) + "px";
+    }
+
+    function resetMsgInputHeight() {
+
+        const el =
+            document.getElementById("msg");
+
+        if (!el) {
+            return;
+        }
+
+        el.style.height = "auto";
+    }
+
+    (function initMsgInput() {
+
+        const el =
+            document.getElementById("msg");
+
+        if (!el) {
+            return;
+        }
+
+        el.addEventListener(
+            "input",
+            autoResizeMsgInput
+        );
+
+        // Textareas don't submit the form on
+        // Enter by default -- make Enter send
+        // the message, and Shift+Enter insert
+        // a normal line break instead.
+        el.addEventListener(
+            "keydown",
+            function (event) {
+
+                if (
+                    event.key === "Enter"
+                    &&
+                    !event.shiftKey
+                ) {
+
+                    event.preventDefault();
+
+                    el.form.requestSubmit();
+                }
+            }
+        );
+
+    })();
+
+
+    // ==========================
+    // SINGLE TAB LOCK
+    // ==========================
+    const CHAT_LOCK = "ai_chat_lock";
+    const TAB_ID = crypto.randomUUID();
+    const LOCK_TIMEOUT = 10000; // 10 seconds
+
+
+    function shouldAutoScroll() {
+
+        const history =
+            document.getElementById(
+                "chat-history"
+            );
+
+        if (!history) {
+            return true;
+        }
+
+        const threshold = 150;
+
+        return (
+            history.scrollHeight
+            -
+            history.scrollTop
+            -
+            history.clientHeight
+        ) < threshold;
+    }
+
+    function acquireLock() {
+
+        const existing = JSON.parse(
+            localStorage.getItem(CHAT_LOCK) || "null"
+        );
+
+        const now = Date.now();
+
+        if (
+            existing &&
+            existing.tab !== TAB_ID &&
+            (now - existing.timestamp) < LOCK_TIMEOUT
+        ) {
+
+            alert(
+                "AI Assistant is already open in another tab."
+            );
+
+            window.location.href = "/dashboard/";
+            return false;
+        }
+
+        localStorage.setItem(
+            CHAT_LOCK,
+            JSON.stringify({
+                tab: TAB_ID,
+                timestamp: now
+            })
+        );
+
+        return true;
+    }
+
+    acquireLock();
+
+    // Heartbeat every 5 seconds
+    setInterval(() => {
+
+        const lock = JSON.parse(
+            localStorage.getItem(CHAT_LOCK) || "null"
+        );
+
+        if (lock && lock.tab === TAB_ID) {
+
+            localStorage.setItem(
+                CHAT_LOCK,
+                JSON.stringify({
+                    tab: TAB_ID,
+                    timestamp: Date.now()
+                })
+            );
+
+        }
+
+    }, 5000);
+
+    // Release lock when leaving page
+    window.addEventListener(
+        "beforeunload",
+        function () {
+
+            const lock = JSON.parse(
+                localStorage.getItem(CHAT_LOCK) || "null"
+            );
+
+            if (lock && lock.tab === TAB_ID) {
+                localStorage.removeItem(CHAT_LOCK);
+            }
+
+        }
+    );
+
+    // ==========================
+    // TIMER
+    // ==========================
+    function formatTime(seconds) {
+
+        seconds = Math.max(0, seconds);
+        const hours = Math.floor(seconds / 3600);
+
+        const minutes = Math.floor((seconds % 3600) / 60);
+
+        const secs = seconds % 60;
+
+        // Show hours only when needed
+        if (hours > 0){
+            return (
+                hours + "h:"
+                + String(minutes).padStart(2, "0")
+                + "m:"
+                + String(secs).padStart(2, "0")
+                + "s"
+            );
+        }
+
+        return (
+            minutes + "m:"
+            + String(secs).padStart(2, "0")
+            + "s"
+        );
+    }
+
+    function startTimer(seconds) {
+
+        if (countdown !== null) {
+            clearInterval(countdown);
+            countdown = null;
+        }
+
+        remainingSeconds = seconds;
+
+        document.getElementById("timer").innerText =
+            formatTime(remainingSeconds);
+
+        countdown = setInterval(() => {
+
+            remainingSeconds--;
+
+            document.getElementById("timer").innerText =
+                formatTime(remainingSeconds);
+
+            if (remainingSeconds <= 0) {
+
+                clearInterval(countdown);
+                countdown = null;
+
+                alert(
+                    "Your prepaid session has expired."
+                );
+
+                endSession();
+            }
+
+        }, 1000);
+    }
+
+
+    // ==========================
+    // SPEECH TO TEXT
+    // ==========================
+
+    function speakResponse(audioUrl) {
+
+        if (currentAudio) {
+
+            currentAudio.pause();
+            currentAudio.currentTime = 0;
+        }
+
+        currentAudio = new Audio(
+            audioUrl
+        );
+
+        currentAudio.onended = function () {
+
+            console.log(
+                "Assistant finished speaking"
+            );
+
+            startListening();
+
+        };
+
+        const playPromise = currentAudio.play();
+
+        if (
+            playPromise
+            &&
+            typeof playPromise.catch === "function"
+        ) {
+
+            playPromise.catch((err) => {
+
+                console.error(
+                    "Audio playback blocked or failed:",
+                    err
+                );
+            });
+        }
+
+    }
+
+
+    // ==========================
+    // PROGRESSIVE (CHUNKED) VOICE
+    // QUEUE -- lets speech start
+    // before the full reply has
+    // finished streaming in.
+    // ==========================
+
+    const MIN_CHUNK_CHARS = 40;
+    const SENTENCE_END_RE = /[.!?](\s|$)/g;
+
+    let voiceQueue = [];
+    let voiceQueueIndex = 0;
+    let voicePlayerRunning = false;
+    let voiceStopped = false;
+    let streamTextDone = false;
+    let firstChunkSpoken = false;
+
+    function resetVoiceQueue() {
+
+        voiceQueue = [];
+        voiceQueueIndex = 0;
+        voiceStopped = false;
+        streamTextDone = false;
+        firstChunkSpoken = false;
+    }
+
+    function fetchSentenceAudio(text) {
+
+        return fetch("/assistant/speak/", {
+
+            method: "POST",
+
+            headers: {
+                "X-CSRFToken":
+                    "{{ csrf_token }}",
+
+                "Content-Type":
+                    "application/x-www-form-urlencoded",
+            },
+
+            body:
+                "text="
+                + encodeURIComponent(text)
+        })
+
+        .then(res => res.json())
+
+        .then(data => data.audio_url || null)
+
+        .catch(err => {
+
+            console.error(
+                "TTS chunk error:",
+                err
+            );
+
+            return null;
+        });
+    }
+
+    function enqueueSpeechChunk(text) {
+
+        const trimmed = text.trim();
+
+        if (!trimmed) {
+            return;
+        }
+
+        // Fire the TTS request immediately so it
+        // generates in the background while earlier
+        // chunks are still playing.
+        const promise = fetchSentenceAudio(trimmed);
+
+        voiceQueue.push({
+            text: trimmed,
+            promise
+        });
+
+        if (!voicePlayerRunning) {
+
+            voicePlayerRunning = true;
+
+            runVoiceQueue();
+        }
+    }
+
+    function playAudioAndWait(url) {
+
+        return new Promise((resolve) => {
+
+            if (currentAudio) {
+
+                currentAudio.pause();
+                currentAudio.currentTime = 0;
+            }
+
+            currentAudio = new Audio(url);
+
+            currentAudio.onended = () => resolve();
+            currentAudio.onerror = () => resolve();
+
+            const playPromise = currentAudio.play();
+
+            // play() returns a Promise that REJECTS if the
+            // browser blocks autoplay. Without this, a
+            // blocked chunk would silently hang forever --
+            // onended/onerror never fire for playback that
+            // never started, freezing the entire queue.
+            if (
+                playPromise
+                &&
+                typeof playPromise.catch === "function"
+            ) {
+
+                playPromise.catch((err) => {
+
+                    console.error(
+                        "Audio playback blocked or failed:",
+                        err
+                    );
+
+                    resolve();
+                });
+            }
+        });
+    }
+
+    async function runVoiceQueue() {
+
+        while (voiceQueueIndex < voiceQueue.length) {
+
+            if (voiceStopped) {
+                break;
+            }
+
+            const item = voiceQueue[voiceQueueIndex];
+
+            const audioUrl = await item.promise;
+
+            voiceQueueIndex++;
+
+            if (voiceStopped || !audioUrl) {
+                continue;
+            }
+
+            await playAudioAndWait(audioUrl);
+        }
+
+        voicePlayerRunning = false;
+
+        // Only resume listening once the text
+        // stream itself has fully finished AND
+        // every queued chunk has played.
+        if (
+            !voiceStopped &&
+            streamTextDone &&
+            voiceQueueIndex >= voiceQueue.length
+        ) {
+
+            startListening();
+        }
+    }
+
+    // Buffers streamed text and releases it to the
+    // voice queue once a full sentence -- and a
+    // reasonable minimum length -- has accumulated.
+    // Batching avoids firing a TTS/subprocess call
+    // for every tiny fragment.
+    function maybeFlushSpeechBuffer(buffer, forceFlush) {
+
+        if (!buffer.trim()) {
+            return buffer;
+        }
+
+        if (forceFlush) {
+
+            enqueueSpeechChunk(buffer);
+
+            firstChunkSpoken = true;
+
+            return "";
+        }
+
+        // The very first chunk waits for TWO
+        // complete sentences instead of one --
+        // this gives Piper more real playback
+        // time on that first clip, so the second
+        // chunk has a better chance of finishing
+        // generation before the first one ends,
+        // avoiding an audible gap right at the
+        // start of the reply.
+        const requiredSentences =
+            firstChunkSpoken ? 1 : 2;
+
+        let boundaries = [];
+
+        let match;
+
+        SENTENCE_END_RE.lastIndex = 0;
+
+        while (
+            (match = SENTENCE_END_RE.exec(buffer))
+            !== null
+        ) {
+
+            boundaries.push(
+                SENTENCE_END_RE.lastIndex
+            );
+        }
+
+        if (boundaries.length < requiredSentences) {
+
+            // Not enough complete sentences yet --
+            // keep accumulating.
+            return buffer;
+        }
+
+        if (
+            requiredSentences === 1 &&
+            buffer.length < MIN_CHUNK_CHARS
+        ) {
+
+            return buffer;
+        }
+
+        const lastBoundary =
+            boundaries[boundaries.length - 1];
+
+        const chunkToSpeak =
+            buffer.slice(0, lastBoundary);
+
+        const remainder =
+            buffer.slice(lastBoundary);
+
+        enqueueSpeechChunk(chunkToSpeak);
+
+        firstChunkSpoken = true;
+
+        return remainder;
+    }
+
+    function startListening() {
+
+    if (isListening) {
+        return;
+    }
+
+    if (
+        !window.SpeechRecognition &&
+        !window.webkitSpeechRecognition
+    ) {
+
+        alert(
+            "Speech recognition is not supported in this browser."
+        );
+
+        return;
+    }
+
+    isListening = true;
+
+    if (recognition) {
+
+        try {
+            recognition.stop();
+        } catch (e) {}
+
+        recognition = null;
+    }
+
+    const SpeechRecognition =
+        window.SpeechRecognition
+        ||
+        window.webkitSpeechRecognition;
+
+    recognition = new SpeechRecognition();
+
+    recognition.lang = "en-US";
+    recognition.continuous = false;
+    recognition.interimResults = false;
+
+    console.log("🎤 Listening...");
+
+    recognition.start();
+
+    recognition.onresult = function(event) {
+
+        isListening = false;
+
+        const transcript =
+            event.results[0][0].transcript;
+
+        console.log(
+            "You said:",
+            transcript
+        );
+
+        const input =
+            document.getElementById("msg");
+
+        if (input) {
+
+            input.value = transcript;
+
+            /*
+             * Automatically submit the form
+             * instead of calling send()
+             */
+            input.form.requestSubmit();
+        }
+    };
+
+    recognition.onerror = function(event) {
+
+        isListening = false;
+
+        console.error(
+            "Speech error:",
+            event.error
+        );
+    };
+
+    recognition.onend = function() {
+
+        isListening = false;
+
+        console.log(
+            "Speech recognition ended."
+        );
+    };
+}
+
+    function stopSpeaking(){
+
+        voiceStopped = true;
+        voiceQueue = [];
+        voiceQueueIndex = 0;
+        voicePlayerRunning = false;
+
+        if (currentAudio){
+            currentAudio.pause();
+            currentAudio.currentTime = 0;
+            currentAudio = null;
+        }
+        if (recognition) {
+            recognition.stop();
+        }
+    }
+
+
+
+    // ==========================
+    // SEND MESSAGE (legacy / non-streaming)
+    // ==========================
+    function send() {
+
+        const message =
+            document.getElementById("msg").value;
+
+        if (sendingMessage){
+            return;
+        }
+        sendingMessage = true;
+
+        if (!message.trim()) {
+            return;
+        }
+
+        document.getElementById(
+            "response"
+        ).innerHTML =
+        `
+        <div
+            class="
+                flex
+                items-center
+                gap-3
+                text-zinc-400
+            "
+        >
+
+            <span class="text-sm">
+                Counsellor {{ persona.name }} is thinking
+            </span>
+
+            <div class="flex gap-1">
+
+                <div
+                    class="
+                        h-2
+                        w-2
+                        rounded-full
+                        bg-blue-400
+                        animate-bounce
+                    "
+                ></div>
+
+                <div
+                    class="
+                        h-2
+                        w-2
+                        rounded-full
+                        bg-blue-400
+                        animate-bounce
+                        [animation-delay:150ms]
+                    "
+                ></div>
+
+                <div
+                    class="
+                        h-2
+                        w-2
+                        rounded-full
+                        bg-blue-400
+                        animate-bounce
+                        [animation-delay:300ms]
+                    "
+                ></div>
+
+            </div>
+
+        </div>
+        `;
+
+        fetch("/assistant/send/", {
+
+            method: "POST",
+
+            headers: {
+                "Content-Type":
+                    "application/x-www-form-urlencoded",
+
+                "X-CSRFToken":
+                    "{{ csrf_token }}"
+            },
+
+            body:
+                "message="
+                + encodeURIComponent(message)
+                + "&session_id="
+                + encodeURIComponent("{{ session_id }}")
+
+        })
+
+        .then(async res => {
+
+            if (!res.ok) {
+                const text = await res.text();
+                console.error(text);
+                throw new Error(
+                    "Server error"
+                );
+            }
+
+            return res.json();
+
+        })
+
+        .then(data => {
+
+            if (data.error) {
+
+                document.getElementById(
+                    "response"
+                ).innerText =
+                    data.error;
+
+                return;
+            }
+
+            document.getElementById(
+                "response"
+            ).innerText =
+                data.reply;
+
+            const history =
+                document.getElementById(
+                    "chat-history"
+                );
+
+            if (shouldAutoScroll()){
+                history.scrollTo({
+                    top: history.scrollHeight,
+                    behavior: "smooth"
+                });
+            }
+
+
+            if (data.audio_url){
+                speakResponse(data.audio_url);
+            }
+
+            // Clear input
+            const input =
+                document.getElementById(
+                    "msg"
+                );
+            input.value = "";
+            resetMsgInputHeight();
+            input.focus();
+
+            // Start timer once
+            if (
+                data.remaining_seconds !==
+                    undefined &&
+                countdown === null
+            ) {
+
+                startTimer(
+                    data.remaining_seconds
+                );
+
+            }
+
+        })
+
+        .catch(error => {
+
+            console.error(error);
+
+            alert(
+                "Server error. "
+                + "Check Django terminal."
+            );
+
+        })
+
+        .finally(() => {
+            sendingMessage = false;
+        });
+
+    }
+
+    // -------------------------
+    // Streaming Send
+    // -------------------------
+   async function streamSend() {
+
+
+    const input =
+        document.getElementById("msg");
+
+    const history =
+        document.getElementById(
+            "chat-history"
+        );
+
+    const responseBox =
+        document.getElementById(
+            "response"
+        );
+
+
+    const message =
+        input.value.trim();
+
+    if (!message) {
+        return;
+    }
+
+    input.value = "";
+    resetMsgInputHeight();
+
+    // Cut off any leftover speech from the
+    // previous turn and start a clean voice
+    // queue for this one.
+    stopSpeaking();
+    resetVoiceQueue();
+
+
+    // -------------------------
+    // THINKING INDICATOR
+    // -------------------------
+    responseBox.innerHTML = `
+        <div
+            class="
+                flex
+                items-center
+                gap-3
+                text-zinc-400
+                italic
+            "
+        >
+
+            <div class="flex gap-1">
+
+                <span class="animate-pulse">
+                    ●
+                </span>
+
+                <span
+                    class="animate-pulse"
+                    style="animation-delay:0.15s"
+                >
+                    ●
+                </span>
+
+                <span
+                    class="animate-pulse"
+                    style="animation-delay:0.3s"
+                >
+                    ●
+                </span>
+
+            </div>
+
+            <span>
+                Counsellor {{ persona.name }} is thinking...
+            </span>
+
+        </div>
+    `;
+
+
+    // -------------------------
+    // USER BUBBLE
+    // -------------------------
+    history.insertAdjacentHTML(
+        "beforeend",
+        `
+        <div
+            class="
+                flex
+                justify-end
+                gap-4
+                items-start
+            "
+        >
+
+            <div
+                class="
+                    max-w-2xl
+                    xl:max-w-3xl
+                    rounded-2xl
+                    px-5
+                    py-4
+                    shadow-lg
+                    bg-blue-600
+                    text-white
+                "
+            >
+
+                <div
+                    class="
+                        mb-2
+                        text-xs
+                        uppercase
+                        tracking-wider
+                        opacity-70
+                    "
+                >
+                    USER
+                </div>
+
+                <div
+                    class="
+                        whitespace-pre-wrap
+                        leading-8
+                        text-[15px]
+                    "
+                >
+                    ${escapeHtml(message)}
+                </div>
+
+            </div>
+
+        </div>
+        `
+    );
+
+
+    history.scrollTo({
+        top: history.scrollHeight,
+        behavior: "smooth",
+    });
+
+
+    // -------------------------
+    // ASSISTANT BUBBLE
+    // -------------------------
+    const assistantBubble =
+        document.createElement("div");
+
+
+    assistantBubble.className = `
+        flex
+        justify-start
+        gap-4
+        items-start
+    `;
+
+
+    assistantBubble.innerHTML = `
+        <div
+            class="
+                flex
+                h-8
+                w-8
+                items-center
+                justify-center
+                rounded-full
+                bg-blue-600/20
+                text-lg
+                shrink-0
+            "
+        >
+            🧑‍⚕️
+        </div>
+
+        <div
+            class="
+                max-w-2xl
+                xl:max-w-3xl
+                rounded-2xl
+                px-5
+                py-4
+                shadow-lg
+                bg-zinc-800
+                text-zinc-100
+            "
+        >
+
+            <div
+                class="
+                    mb-2
+                    text-xs
+                    uppercase
+                    tracking-wider
+                    opacity-70
+                "
+            >
+                COUNSELLOR {{ persona.name|upper }}
+            </div>
+
+            <div
+                id="stream-content"
+                class="
+                    markdown-body
+                    leading-8
+                    text-[15px]
+                "
+            ></div>
+
+        </div>
+    `;
+
+
+    history.appendChild(
+        assistantBubble
+    );
+
+
+    const content =
+        assistantBubble.querySelector(
+            "#stream-content"
+        );
+
+
+    history.scrollTo({
+        top: history.scrollHeight,
+        behavior: "smooth",
+    });
+
+
+    // -------------------------
+    // FETCH STREAM
+    // -------------------------
+    const response =
+        await fetch(
+            "/assistant/stream/",
+            {
+                method: "POST",
+
+                headers: {
+                    "X-CSRFToken":
+                        "{{ csrf_token }}",
+
+                    "Content-Type":
+                        "application/x-www-form-urlencoded",
+                },
+
+                body:
+                    "message="
+                    + encodeURIComponent(message)
+                    + "&session_id="
+                    + encodeURIComponent("{{ session_id }}")
+            }
+        );
+
+
+    if (!response.ok) {
+
+        const errorMessage =
+            await response.text();
+
+        responseBox.innerHTML = "";
+
+        content.textContent =
+            errorMessage
+            ||
+            "Unable to continue conversation.";
+
+        return;
+    }
+
+
+    const reader =
+        response.body.getReader();
+
+    const decoder =
+        new TextDecoder();
+
+    let firstChunk = true;
+
+    let fullMarkdown = "";
+
+    let speechBuffer = "";
+
+    let lastRender =
+        Date.now();
+
+
+    // -------------------------
+    // STREAM LOOP
+    // -------------------------
+    while (true) {
+
+        const {
+            done,
+            value
+        } = await reader.read();
+
+        if (done) {
+            break;
+        }
+
+
+        const chunk =
+            decoder.decode(value);
+
+
+        if (firstChunk) {
+
+            responseBox.innerHTML = "";
+
+            firstChunk = false;
+        }
+
+
+        fullMarkdown += chunk;
+
+        speechBuffer += chunk;
+
+        speechBuffer =
+            maybeFlushSpeechBuffer(
+                speechBuffer,
+                false
+            );
+
+
+        // -------------------------
+        // Render every 120ms
+        // -------------------------
+        if (
+            Date.now()
+            - lastRender
+            > 120
+        ) {
+
+            content.innerHTML =
+                DOMPurify.sanitize(
+                    marked.parse(
+                        fullMarkdown
+                    )
+                );
+
+            lastRender =
+                Date.now();
+
+
+            history.scrollTo({
+                top:
+                    history.scrollHeight,
+                behavior:
+                    "smooth",
+            });
+        }
+    }
+
+
+    // -------------------------
+    // FINAL RENDER
+    // -------------------------
+    content.innerHTML =
+        DOMPurify.sanitize(
+            marked.parse(
+                fullMarkdown
+            )
+        );
+
+
+    history.scrollTo({
+        top: history.scrollHeight,
+        behavior: "smooth",
+    });
+
+
+    // -------------------------
+    // FLUSH REMAINING TEXT INTO
+    // THE VOICE QUEUE
+    //
+    // Most sentences were already
+    // spoken progressively while
+    // streaming. This just releases
+    // whatever's left in the buffer
+    // (e.g. a final sentence with
+    // no trailing whitespace).
+    // -------------------------
+    speechBuffer =
+        maybeFlushSpeechBuffer(
+            speechBuffer,
+            true
+        );
+
+    streamTextDone = true;
+
+    // -------------------------
+    // MANUAL REPLAY BUTTON
+    //
+    // A tap-to-play fallback under this
+    // message, in case autoplay was
+    // blocked (or the person just wants
+    // to hear it again). Snapshotting
+    // voiceQueue now captures exactly
+    // this message's chunks, in the
+    // correct order, before the next
+    // turn resets the shared queue.
+    // -------------------------
+    const messageAudioPromises =
+        voiceQueue.map(item => item.promise);
+
+    if (messageAudioPromises.length > 0) {
+
+        const replayButton =
+            document.createElement("button");
+
+        replayButton.type = "button";
+
+        replayButton.className = `
+            mt-3
+            inline-flex
+            items-center
+            gap-2
+            rounded-xl
+            bg-zinc-700
+            px-3
+            py-2
+            text-xs
+            font-medium
+            hover:bg-zinc-600
+            transition
+        `;
+
+        replayButton.textContent =
+            "🔊 Play voice reply";
+
+        replayButton.addEventListener(
+            "click",
+            async () => {
+
+                replayButton.disabled = true;
+
+                replayButton.textContent =
+                    "🔊 Playing…";
+
+                for (
+                    const audioPromise
+                    of messageAudioPromises
+                ) {
+
+                    const url =
+                        await audioPromise;
+
+                    if (url) {
+                        await playAudioAndWait(url);
+                    }
+                }
+
+                replayButton.disabled = false;
+
+                replayButton.textContent =
+                    "🔊 Play voice reply";
+            }
+        );
+
+        content.insertAdjacentElement(
+            "afterend",
+            replayButton
+        );
+    }
+
+    // Edge case: if the queue already
+    // fully drained before the text
+    // stream itself finished closing,
+    // make sure listening still resumes.
+    if (
+        !voicePlayerRunning &&
+        !voiceStopped &&
+        voiceQueueIndex >= voiceQueue.length
+    ) {
+
+        startListening();
+    }
+
+
+    // -------------------------
+    // START TIMER ONLY AFTER
+    // FIRST AI RESPONSE
+    // -------------------------
+    fetch("/assistant/session-status/")
+        .then(res => res.json())
+        .then(data => {
+
+            if (
+                data.active &&
+                data.billing_started &&
+                countdown === null
+            ) {
+
+                startTimer(
+                    data.remaining_seconds
+                );
+            }
+
+        })
+        .catch(console.error);
+
+
+    responseBox.innerHTML = "";
+
+
+    }
+
+
+    // ==========================
+    // END SESSION
+    // ==========================
+    function endSession() {
+
+        if (countdown !== null) {
+
+            clearInterval(
+                countdown
+            );
+
+            countdown = null;
+        }
+
+        fetch(
+            "/assistant/end-session/",
+            {
+
+                method: "POST",
+
+                headers: {
+                    "X-CSRFToken":
+                        "{{ csrf_token }}"
+                }
+
+            }
+        )
+
+        .then(res => res.json())
+
+        .then(data => {
+
+            if (data.error) {
+
+                alert(data.error);
+                return;
+            }
+
+            // Free lock immediately
+            localStorage.removeItem(
+                CHAT_LOCK
+            );
+
+            document.body.innerHTML = `
+                <div style="
+                    text-align:center;
+                    margin-top:100px;
+                    font-family:sans-serif;
+                ">
+                    <h2>Session Ended</h2>
+
+                    <p>
+                        Duration:
+                        ${data.duration_seconds} seconds
+                    </p>
+
+                    <p>
+                        Charged:
+                        £${data.amount}
+                    </p>
+
+                    <p>
+                        Redirecting...
+                    </p>
+                </div>
+            `;
+
+            setTimeout(() => {
+
+                window.location.href =
+                    data.redirect;
+
+            }, 2000);
+
+        });
+    }
+
+    // ==========================
+    // RECOVER SESSION ON REFRESH
+    // ==========================
+    window.onload = function () {
+
+    fetch(
+        "/assistant/session-status/"
+    )
+
+    .then(res => res.json())
+
+    .then(data => {
+
+        if (!data.active) {
+            return;
+        }
+
+
+        // ----------------------------------
+        // ALWAYS show available time
+        // immediately on page load
+        // ----------------------------------
+
+        remainingSeconds =
+            data.remaining_seconds;
+
+        document.getElementById(
+            "timer"
+        ).innerText =
+            formatTime(
+                remainingSeconds
+            );
+
+
+        // ----------------------------------
+        // Only start countdown if
+        // billing has already begun
+        // ----------------------------------
+
+        if (
+            data.billing_started &&
+            data.remaining_seconds > 0 &&
+            countdown === null
+        ) {
+
+            startTimer(
+                data.remaining_seconds
+            );
+        }
+
+    })
+
+    .catch(error => {
+
+        console.error(
+            "Session status error:",
+            error
+        );
+
+    });
+
+};;
+
+    window.addEventListener("load", () => {
+
+        const history =
+            document.getElementById(
+                "chat-history"
+            );
+
+        if (history) {
+
+            history.scrollTo({
+                top: history.scrollHeight,
+                behavior: "auto"
+            });
+
+        }
+
+        const input =
+            document.getElementById("msg");
+
+        if (input) {
+            input.focus();
+        }
+
+    });
+
+    document.addEventListener(
+        "keydown",
+        function(event) {
+
+            if (
+
+                event.key === "/"
+                &&
+
+                document.activeElement.id !== "msg"
+
+            ) {
+
+                event.preventDefault();
+
+                document
+                    .getElementById("msg")
+                    ?.focus();
+            }
+
+        }
+    );
+
+    document.addEventListener(
+        "keydown",
+        function(event) {
+
+            if (
+                event.ctrlKey
+                &&
+                event.key.toLowerCase() === "l"
+            ) {
+
+                event.preventDefault();
+
+                document
+                    .getElementById("msg")
+                    ?.focus();
+            }
+
+        }
+    );
+
+
+
+</script>
+
+
+{% endblock %}

@@ -1,0 +1,117 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>{% block title %}Account{% endblock %} · AI Assistant</title>
+
+    <link
+        rel="stylesheet"
+        href="{% static 'css/output.css' %}"
+    >
+
+</head>
+
+<body class="min-h-screen bg-zinc-950 text-zinc-100">
+
+    {% if messages %}
+    <div class="fixed top-6 right-6 z-[9999] space-y-3">
+
+        {% for message in messages %}
+        <div
+            class="
+                rounded-2xl border border-green-700 bg-green-900/90
+                px-5 py-4 text-green-300 shadow-xl backdrop-blur-sm
+            "
+        >
+            ✅ {{ message }}
+        </div>
+        {% endfor %}
+
+    </div>
+    {% endif %}
+
+    <div class="flex min-h-screen">
+
+        <!-- Left brand panel -->
+        <div
+            class="
+                hidden lg:flex lg:w-1/2
+                relative overflow-hidden
+                flex-col justify-between
+                bg-gradient-to-br from-blue-700 via-blue-600 to-purple-700
+                p-12
+            "
+        >
+
+            <div class="flex items-center gap-3">
+                <div
+                    class="
+                        flex h-10 w-10 items-center justify-center
+                        rounded-2xl bg-white/15 text-xl backdrop-blur
+                    "
+                >
+                    🧑‍⚕️
+                </div>
+                <span class="text-lg font-bold">AI Assistant</span>
+            </div>
+
+            <div class="max-w-md">
+
+                <p class="mb-4 text-xs uppercase tracking-[0.3em] text-blue-200">
+                    Your Counsellor, Always On
+                </p>
+
+                <h1 class="mb-4 text-4xl font-bold leading-tight">
+                    A calm space to think out loud, any time you need it.
+                </h1>
+
+                <p class="text-blue-100">
+                    Voice-enabled conversations with an AI companion
+                    assigned just to you — ready whenever you are.
+                </p>
+
+            </div>
+
+            <p class="text-sm text-blue-200">
+                © {% now "Y" %} AI Assistant
+            </p>
+
+        </div>
+
+        <!-- Right form panel -->
+        <div class="flex w-full lg:w-1/2 flex-col justify-between px-6 py-10 sm:px-12">
+
+            <div class="flex items-center justify-between text-sm">
+
+                <a
+                    href="/"
+                    class="flex items-center gap-2 text-zinc-400 hover:text-zinc-200 transition"
+                >
+                    ← Back to home
+                </a>
+
+                {% block top_link %}{% endblock %}
+
+            </div>
+
+            <div class="mx-auto w-full max-w-sm py-12">
+                {% block auth_content %}{% endblock %}
+            </div>
+
+            <p class="text-center text-xs text-zinc-600">
+                By continuing you agree to our
+                <a href="#" class="text-zinc-400 hover:text-zinc-200">Terms</a>
+                and
+                <a href="#" class="text-zinc-400 hover:text-zinc-200">Privacy Policy</a>.
+            </p>
+
+        </div>
+
+    </div>
+
+</body>
+</html>

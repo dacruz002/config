@@ -1,0 +1,9 @@
+<h1>Dashboard</h1>
+
+<p>Wallet Balance: ₦{{ wallet.balance }}</p>
+
+{% if wallet.balance > 0 %}
+    <a href="/assistant/chat/">Open AI Assistant</a>
+{% else %}
+    <p>Fund your wallet to access AI assistant</p>
+{% endif %}
