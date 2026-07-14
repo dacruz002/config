@@ -34,7 +34,7 @@ def send_verification_email(request, user):
     )
 
     send_mail(
-        subject="Verify your AI Assistant account",
+        subject="Verify your Assistant account",
         message=message,
         from_email=settings.DEFAULT_FROM_EMAIL,
         recipient_list=[user.email],
