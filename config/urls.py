@@ -16,7 +16,8 @@ urlpatterns = [
     path('accounts/', include('accounts.urls')),
     path('dashboard/', include("dashboard.urls")),
     path('wallet/', include("wallet.urls")),
-    path("profile/", include("profiles.urls"))
+    path("profile/", include("profiles.urls")),
+    path("api/", include("api.urls")),
 ]
 
 urlpatterns += static(

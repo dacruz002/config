@@ -25,19 +25,20 @@ load_dotenv(BASE_DIR / ".env")
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.getenv("SECRET_KEY")
+SECRET_KEY = 'django-insecure--wb$du4m=013!-av@n5*+=-+)n_gbd8+0k-(wce1$@)b37_s2%'
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.getenv("DEBUG", "False").strip().lower() == "true"
+DEBUG = True
 
-ALLOWED_HOSTS = ["elsadebservices.tech", "www.elsadebservices.tech"]
+ALLOWED_HOSTS = ["*"]
 
 # Since ALLOWED_HOSTS is a wildcard, Django can't always infer
 # a safe default origin for CSRF's Origin-header check. List
 # your actual dev/prod origins explicitly instead. Add your
 # real domain here once deployed (e.g. "https://yourdomain.com").
 CSRF_TRUSTED_ORIGINS = [
-    "https://elsadebservices.tech","https://www.elsadebservices.tech",
+    "http://127.0.0.1:8000",
+    "http://localhost:8000",
 ]
 
 
@@ -57,10 +58,15 @@ INSTALLED_APPS = [
     'markdown',
     'profiles.apps.ProfilesConfig',
     'pages',
+    'rest_framework',
+    'rest_framework.authtoken',
+    'corsheaders',
+    'api.apps.ApiConfig',
 ]
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -246,3 +252,25 @@ DEFAULT_FROM_EMAIL = os.getenv(
     "DEFAULT_FROM_EMAIL",
     "no-reply@example.com"
 )
+
+
+# ==================================================
+# Django REST Framework (mobile app API)
+# ==================================================
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework.authentication.TokenAuthentication",
+    ],
+    "DEFAULT_PERMISSION_CLASSES": [
+        "rest_framework.permissions.IsAuthenticated",
+    ],
+}
+
+# CORS -- mainly needed for `ionic serve` in a browser during
+# development (native Capacitor builds aren't subject to CORS
+# at all, since it's a browser-only security mechanism). Add
+# your actual dev/prod origins as the mobile app takes shape.
+CORS_ALLOWED_ORIGINS = os.getenv(
+    "CORS_ALLOWED_ORIGINS",
+    "http://localhost:8100,capacitor://localhost,http://localhost"
+).split(",")
