@@ -274,3 +274,11 @@ CORS_ALLOWED_ORIGINS = os.getenv(
     "CORS_ALLOWED_ORIGINS",
     "http://localhost:8100,capacitor://localhost,http://localhost"
 ).split(",")
+
+
+# Allows any localhost port for local dev tooling (e.g. Flutter web's
+# dev server, which picks a random port each run) without touching the
+# env-driven CORS_ALLOWED_ORIGINS list above.
+CORS_ALLOWED_ORIGIN_REGEXES = [
+    r"^http://localhost:\d+$",
+]
