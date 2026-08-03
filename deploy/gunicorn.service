@@ -38,6 +38,7 @@ Environment="PATH=/opt/ai_assistant/venv/bin"
 Environment="HOME=/opt/ai_assistant"
 ExecStart=/opt/ai_assistant/venv/bin/gunicorn \
     --workers 3 \
+    --timeout 180 \
     --bind unix:/opt/ai_assistant/gunicorn.sock \
     config.wsgi:application
 
