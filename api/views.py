@@ -55,7 +55,6 @@ from .serializers import (
 @api_view(["POST"])
 @permission_classes([AllowAny])
 def api_signup(request):
-
     form = SignUpForm(request.data)
 
     if not form.is_valid():
@@ -84,7 +83,6 @@ def api_signup(request):
 @api_view(["POST"])
 @permission_classes([AllowAny])
 def api_verify_email(request):
-
     uidb64 = request.data.get("uid")
     token = request.data.get("token")
 
@@ -96,7 +94,6 @@ def api_verify_email(request):
         user = None
 
     if user is None or not default_token_generator.check_token(user, token):
-
         return Response(
             {"detail": "Invalid or expired verification link."},
             status=status.HTTP_400_BAD_REQUEST
@@ -113,7 +110,6 @@ def api_verify_email(request):
 @api_view(["POST"])
 @permission_classes([AllowAny])
 def api_login(request):
-
     email = request.data.get("email", "").strip()
     password = request.data.get("password", "")
 
@@ -126,7 +122,6 @@ def api_login(request):
     )
 
     if user is None:
-
         return Response(
             {
                 "detail": (
@@ -145,7 +140,6 @@ def api_login(request):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def api_logout(request):
-
     request.user.auth_token.delete()
 
     return Response({"detail": "Logged out."})
@@ -158,7 +152,6 @@ def api_logout(request):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def api_persona(request):
-
     persona, _ = AssistantPersona.objects.get_or_create(
         user=request.user,
         defaults=_random_persona_defaults(),
@@ -174,7 +167,6 @@ def api_persona(request):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def api_new_chat(request):
-
     active = ChatSession.objects.filter(
         user=request.user,
         active=True
@@ -224,7 +216,6 @@ def api_new_chat(request):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def api_chat_messages(request, session_id):
-
     session = get_object_or_404(
         ChatSession,
         id=session_id,
@@ -330,9 +321,9 @@ def api_stream_message(request, session_id):
         try:
 
             for token in stream_ai(
-                message,
-                history=history,
-                persona_name=persona.name,
+                    message,
+                    history=history,
+                    persona_name=persona.name,
             ):
 
                 if first_token:
@@ -348,8 +339,8 @@ def api_stream_message(request, session_id):
                     user_message_saved = True
 
                     if (
-                        not session.title
-                        or session.title == "New Chat"
+                            not session.title
+                            or session.title == "New Chat"
                     ):
 
                         title = message.strip()
@@ -378,7 +369,6 @@ def api_stream_message(request, session_id):
         except Exception:
 
             if not user_message_saved:
-
                 yield (
                     "\n\n⚠️ The assistant is "
                     "temporarily unavailable. "
@@ -397,7 +387,6 @@ def api_stream_message(request, session_id):
             yield interruption_note
 
         if user_message_saved:
-
             ChatMessage.objects.create(
                 session=session,
                 role="assistant",
@@ -424,7 +413,6 @@ def api_stream_message(request, session_id):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def api_end_session(request):
-
     session = ChatSession.objects.filter(
         user=request.user,
         active=True
@@ -455,39 +443,60 @@ def api_end_session(request):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def api_session_status(request):
-
     session = ChatSession.objects.filter(
         user=request.user,
         active=True
     ).first()
 
+    # No active session currently exists.
     if not session:
-        return Response({"active": False})
+        return Response({
+            "active": False,
+            "reason": "no_session",
+        })
 
-    inactive_for = timezone.now() - session.last_activity
+    inactive_for = (
+            timezone.now() - session.last_activity
+    )
 
+    # Automatically close stale sessions.
     if inactive_for > timedelta(minutes=10):
         close_or_discard_session(session)
-        return Response({"active": False})
 
+        return Response({
+            "active": False,
+            "reason": "timeout",
+        })
+
+    # Session exists but billing has not started yet.
     if session.billing_started_at is None:
         return Response({
             "active": True,
             "billing_started": False,
-            "remaining_seconds": session.allowed_seconds,
+            "remaining_seconds":
+                session.allowed_seconds,
         })
 
     elapsed = int(
         (
-            timezone.now() - session.billing_started_at
+                timezone.now() -
+                session.billing_started_at
         ).total_seconds()
     )
 
-    remaining = max(0, session.allowed_seconds - elapsed)
+    remaining = max(
+        0,
+        session.allowed_seconds - elapsed
+    )
 
+    # Allocated session time has been exhausted.
     if remaining <= 0:
         close_or_discard_session(session)
-        return Response({"active": False})
+
+        return Response({
+            "active": False,
+            "reason": "time_exhausted",
+        })
 
     return Response({
         "active": True,
@@ -499,7 +508,6 @@ def api_session_status(request):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def api_speak(request):
-
     text = request.data.get("text", "").strip()
 
     if not text:
@@ -540,7 +548,6 @@ def api_speak(request):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def api_wallet(request):
-
     return Response(
         WalletSerializer(request.user.wallet).data
     )
@@ -549,7 +556,6 @@ def api_wallet(request):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def api_wallet_transactions(request):
-
     transactions = WalletTransaction.objects.filter(
         user=request.user
     ).order_by("-created_at")[:50]
@@ -564,7 +570,6 @@ def api_wallet_transactions(request):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def api_create_order(request):
-
     amount = request.data.get("amount")
 
     try:
@@ -627,7 +632,6 @@ def api_create_order(request):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def api_payment_status(request, order_id):
-
     transaction = WalletTransaction.objects.filter(
         paypal_order_id=order_id,
         user=request.user,
@@ -652,7 +656,6 @@ def api_payment_status(request, order_id):
 @api_view(["GET", "PATCH"])
 @permission_classes([IsAuthenticated])
 def api_profile(request):
-
     profile, _ = UserProfile.objects.get_or_create(
         user=request.user
     )
@@ -679,7 +682,6 @@ def api_profile(request):
 @api_view(["DELETE"])
 @permission_classes([IsAuthenticated])
 def api_remove_photo(request):
-
     profile, _ = UserProfile.objects.get_or_create(
         user=request.user
     )
@@ -700,7 +702,6 @@ def api_remove_photo(request):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def api_dashboard_summary(request):
-
     wallet = request.user.wallet
 
     total_spent = BillingLog.objects.filter(
