@@ -649,6 +649,56 @@ def api_payment_status(request, order_id):
     })
 
 
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def api_capture_payment(request, order_id):
+    transaction = WalletTransaction.objects.filter(
+        paypal_order_id=order_id,
+        user=request.user,
+    ).first()
+
+    if not transaction:
+        return Response(
+            {"detail": "Transaction not found."},
+            status=status.HTTP_404_NOT_FOUND,
+        )
+
+    # Already completed — do not credit the wallet again.
+    if transaction.status == "completed":
+        return Response({
+            "status": "completed",
+            "amount": str(transaction.amount),
+        })
+
+    try:
+        result = paypal.capture_order(order_id)
+
+    except Exception:
+        # The buyer may simply not have approved the PayPal
+        # order yet. The mobile app can safely try again.
+        return Response(
+            {"status": "pending"},
+            status=status.HTTP_200_OK,
+        )
+
+    if result.get("status") == "COMPLETED":
+        wallet = transaction.user.wallet
+
+        wallet.credit(transaction.amount)
+
+        transaction.status = "completed"
+        transaction.save(update_fields=["status"])
+
+        return Response({
+            "status": "completed",
+            "amount": str(transaction.amount),
+        })
+
+    return Response({
+        "status": "pending",
+        "amount": str(transaction.amount),
+    })
+
 # ==================================================
 # PROFILE
 # ==================================================

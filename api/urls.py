@@ -24,6 +24,7 @@ urlpatterns = [
     path("wallet/", views.api_wallet, name="api_wallet"),
     path("wallet/transactions/", views.api_wallet_transactions, name="api_wallet_transactions"),
     path("wallet/create-order/", views.api_create_order, name="api_create_order"),
+    path("wallet/payment-capture/<str:order_id>/", views.api_capture_payment, name="api-payment-capture"),
     path("wallet/payment-status/<str:order_id>/", views.api_payment_status, name="api_payment_status"),
 
     # Profile
