@@ -21,8 +21,21 @@ urlpatterns = [
     ),
 
     path(
+        "mobile-payment-success/",
+        views.mobile_payment_success,
+        name="mobile-payment-success",
+    ),
+
+    path(
+        "mobile-payment-cancel/",
+        views.mobile_payment_cancel,
+        name="mobile-payment-cancel",
+    ),
+
+    path(
         "webhook/",
         views.paypal_webhook,
         name="paypal_webhook"
     ),
+
 ]

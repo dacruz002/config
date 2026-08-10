@@ -589,12 +589,16 @@ def api_create_order(request):
     # whole app. PayPal still needs real return/cancel URLs --
     # these point at the existing web bridge pages, which the
     # in-app browser watches for to know when to close itself.
-    return_url = request.build_absolute_uri(
-        "/wallet/payment-success/"
+    return_url = (
+        request.build_absolute_uri(
+            "/wallet/mobile-payment-success/"
+        )
     )
 
-    cancel_url = request.build_absolute_uri(
-        "/wallet/payment-cancel/"
+    cancel_url = (
+        request.build_absolute_uri(
+            "/wallet/mobile-payment-cancel/"
+        )
     )
 
     try:

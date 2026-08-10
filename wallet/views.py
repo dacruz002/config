@@ -4,7 +4,7 @@ from decimal import Decimal
 from django.views.decorators.csrf import csrf_exempt
 from django.conf import settings
 from django.shortcuts import redirect, render
-from django.http import HttpResponse
+from django.http import HttpResponse, HttpResponseRedirect
 from django.contrib.auth.decorators import login_required
 
 from .models import WalletTransaction
@@ -193,3 +193,114 @@ def paypal_webhook(request):
             transaction.save()
 
     return HttpResponse(status=200)
+
+from django.http import HttpResponse
+
+
+def mobile_payment_success(request):
+    """
+    PayPal return endpoint for the ElsaDeb mobile app.
+
+    PayPal sends the PayPal order ID as ?token=<ORDER_ID>.
+    """
+
+    order_id = request.GET.get("token")
+
+    if not order_id:
+        return HttpResponse(
+            "Missing PayPal order ID.",
+            status=400,
+        )
+
+    transaction = (
+        WalletTransaction.objects
+        .select_related("user", "user__wallet")
+        .filter(
+            paypal_order_id=order_id,
+        )
+        .first()
+    )
+
+    if not transaction:
+        return HttpResponse(
+            "Wallet transaction not found.",
+            status=404,
+        )
+
+    # If the webhook has already completed the payment,
+    # do not capture or credit the wallet again.
+    if transaction.status == "completed":
+
+        response = HttpResponse(status=302)
+
+        response["Location"] = (
+            f"elsadeb://payment-complete"
+            f"?order_id={order_id}"
+            f"&status=completed"
+        )
+
+        return response
+
+    try:
+        result = paypal.capture_order(order_id)
+
+    except Exception:
+
+        response = HttpResponse(status=302)
+
+        response["Location"] = (
+            f"elsadeb://payment-complete"
+            f"?order_id={order_id}"
+            f"&status=pending"
+        )
+
+        return response
+
+    if result.get("status") == "COMPLETED":
+
+        if transaction.status != "completed":
+
+            wallet = transaction.user.wallet
+
+            wallet.credit(transaction.amount)
+
+            transaction.status = "completed"
+
+            transaction.save(
+                update_fields=["status"]
+            )
+
+        response = HttpResponse(status=302)
+
+        response["Location"] = (
+            f"elsadeb://payment-complete"
+            f"?order_id={order_id}"
+            f"&status=completed"
+        )
+
+        return response
+
+    response = HttpResponse(status=302)
+
+    response["Location"] = (
+        f"elsadeb://payment-complete"
+        f"?order_id={order_id}"
+        f"&status=pending"
+    )
+
+    return response
+
+
+def mobile_payment_cancel(request):
+    """
+    PayPal cancellation endpoint for the ElsaDeb mobile app.
+    """
+
+    response = HttpResponse(status=302)
+
+    response["Location"] = (
+        "elsadeb://payment-complete"
+        "?status=cancelled"
+    )
+
+    return response
