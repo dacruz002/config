@@ -758,21 +758,42 @@ def api_remove_photo(request):
 def api_dashboard_summary(request):
     wallet = request.user.wallet
 
-    total_spent = BillingLog.objects.filter(
-        user=request.user
-    ).aggregate(
-        total=Sum("amount")
-    )["total"] or Decimal("0.00")
+    # Most recent completed billing record.
+    # This represents the user's latest charged session.
+    last_billing = (
+        BillingLog.objects
+        .filter(
+            user=request.user,
+        )
+        .order_by("-created_at")
+        .first()
+    )
 
-    active_session = ChatSession.objects.filter(
-        user=request.user,
-        active=True
-    ).first()
+    last_session_spent = (
+        last_billing.amount
+        if last_billing
+        else Decimal("0.00")
+    )
+
+    active_session = (
+        ChatSession.objects
+        .filter(
+            user=request.user,
+            active=True,
+        )
+        .first()
+    )
 
     return Response({
         "wallet_balance": str(wallet.balance),
-        "total_spent": str(total_spent),
+
+        "last_session_spent": str(
+            last_session_spent
+        ),
+
         "active_session_id": (
-            active_session.id if active_session else None
+            active_session.id
+            if active_session
+            else None
         ),
     })
